@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { auth } from "@clerk/nextjs/server";
 
-const PRICE_MAP: Record<string, string> = {
+const LEGACY_PRICE_MAP: Record<string, string> = {
   basic_monthly:    "price_1TTbBXPsIezuzlaECvxgoy59",
   basic_annual:     "price_1TTbElPsIezuzlaEdfyVUJw7",
   plus_monthly:     "price_1TTbORPsIezuzlaEwyo0LYhF",
@@ -13,8 +13,28 @@ const PRICE_MAP: Record<string, string> = {
   business_annual:  "price_1TTbirPsIezuzlaECJ38sSiO",
 };
 
+function resolvePriceId(key: string): { priceId: string | undefined; isAdPlan: boolean } {
+  const adEnvMap: Record<string, string | undefined> = {
+    ad_starter_monthly: process.env.STRIPE_PRICE_AD_STARTER_MONTHLY?.trim(),
+    ad_starter_annual:  process.env.STRIPE_PRICE_AD_STARTER_ANNUAL?.trim(),
+    ad_growth_monthly:  process.env.STRIPE_PRICE_AD_GROWTH_MONTHLY?.trim(),
+    ad_growth_annual:   process.env.STRIPE_PRICE_AD_GROWTH_ANNUAL?.trim(),
+    ad_scale_monthly:   process.env.STRIPE_PRICE_AD_SCALE_MONTHLY?.trim(),
+    ad_scale_annual:    process.env.STRIPE_PRICE_AD_SCALE_ANNUAL?.trim(),
+  };
+
+  if (key in adEnvMap) {
+    return { priceId: adEnvMap[key] || undefined, isAdPlan: true };
+  }
+  return { priceId: LEGACY_PRICE_MAP[key], isAdPlan: false };
+}
+
 export async function POST(req: Request) {
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+  const stripeSecret = process.env.STRIPE_SECRET_KEY;
+  if (!stripeSecret) {
+    return NextResponse.json({ error: "Stripe is not configured." }, { status: 503 });
+  }
+  const stripe = new Stripe(stripeSecret);
 
   try {
     const { userId } = await auth();
@@ -22,13 +42,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { plan, billing } = await req.json();
+    const body = (await req.json()) as { plan?: string; billing?: string };
+    const plan = String(body.plan || "").trim();
+    const billing = String(body.billing || "").trim();
     const key = `${plan}_${billing}`;
-    const priceId = PRICE_MAP[key];
+    const { priceId, isAdPlan } = resolvePriceId(key);
 
     if (!priceId) {
+      if (isAdPlan) {
+        return NextResponse.json(
+          {
+            error: `Motion Ad Engine Stripe price (${key}) is not activated yet. Configure STRIPE_PRICE_${key.toUpperCase()} in NexaCloud environment variables or choose a Legacy Creator Studio plan below.`,
+          },
+          { status: 400 },
+        );
+      }
       return NextResponse.json({ error: `Invalid plan: ${key}` }, { status: 400 });
     }
+
+    const appUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      new URL(req.url).origin ||
+      "https://www.novvideos.online"
+    ).replace(/\/$/, "");
+    const returnPath = isAdPlan
+      ? "/dashboard/ad-engine?subscribed=true"
+      : "/dashboard?subscribed=true";
 
     const session = await stripe.checkout.sessions.create({
       ui_mode: "embedded_page",
@@ -36,7 +75,7 @@ export async function POST(req: Request) {
       mode: "subscription",
       client_reference_id: userId,
       subscription_data: { metadata: { userId, plan, billing } },
-      return_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard?subscribed=true`,
+      return_url: `${appUrl}${returnPath}`,
       metadata: { userId, plan, billing },
     });
 
