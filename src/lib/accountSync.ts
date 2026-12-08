@@ -45,6 +45,7 @@ export async function syncClerkUsers() {
   const rows = d1Rows(await queryD1(`SELECT id, clerk_id, email FROM users`))
   const byClerk = new Map(rows.map((r) => [String(r.clerk_id || r.id), r]))
   const emails = new Map(rows.map((r) => [String(r.email || "").toLowerCase(), String(r.clerk_id || r.id)]))
+  const liveIds = new Set(users.map((u) => u.id))
   let created = 0, emailFixed = 0
   const conflicts: string[] = []
   for (const u of users) {
@@ -61,6 +62,20 @@ export async function syncClerkUsers() {
     }
     const owner = emails.get(email.toLowerCase())
     if (owner && owner !== u.id) {
+      if (!liveIds.has(owner)) {
+        // The e-mail's row belongs to a login account that was deleted and re-created:
+        // move the row to the live account (only when the old id owns no projects).
+        await queryD1(
+          `UPDATE users SET id = ?, clerk_id = ? WHERE clerk_id = ? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id = ?)`,
+          [u.id, u.id, owner, owner]
+        )
+        const moved = d1Rows(await queryD1(`SELECT 1 FROM users WHERE clerk_id = ?`, [u.id]))[0]
+        if (moved) {
+          emails.set(email.toLowerCase(), u.id)
+          created++
+          continue
+        }
+      }
       conflicts.push(`${email} já pertence a ${owner}`)
       continue
     }

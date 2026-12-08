@@ -13,6 +13,10 @@ function authorized(req: Request) {
   return Boolean(secret && m?.[1] && safeEqual(m[1].trim(), secret))
 }
 
+export async function GET(req: Request) {
+  return POST(req)
+}
+
 export async function POST(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const out: Record<string, unknown> = {}
