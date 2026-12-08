@@ -3,8 +3,6 @@ name: CI — NOVA Motion Ad Engine
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [feat/nova-motion-ad-engine]
   workflow_dispatch:
 
 concurrency:
@@ -21,6 +19,8 @@ jobs:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || 'pk_test_bm92YS1jaS1wbGFjZWhvbGRlci5jbGVyay5hY2NvdW50cy5kZXYk' }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY || 'sk_test_nova_ci_placeholder_key_only' }}
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY || 'sk_test_nova_ci_placeholder' }}
+      CRON_SECRET: "ci_test_cron_secret_value_1234567890"
+      RENDER_CALLBACK_SECRET: "ci_test_render_secret_value_1234567890"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -61,3 +61,72 @@ jobs:
 
       - name: Production Next.js build
         run: npm run build
+
+      - name: Cloud HTTP, SSRF & Auth Smoke Suite
+        run: |
+          npx next start -p 3100 -H 127.0.0.1 >/tmp/next-smoke.log 2>&1 &
+          PID=$!
+          trap "kill $PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3100/robots.txt >/dev/null; then break; fi
+            sleep 1
+          done
+
+          check_code() {
+            url="$1"; expected="$2"
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:3100${url}")
+            echo "GET ${url} -> HTTP ${code} (expected ${expected})"
+            test "$code" = "$expected"
+          }
+
+          check_code "/" "200"
+          check_code "/ad-audit" "200"
+          check_code "/pricing" "200"
+          check_code "/solutions/shopify-brands" "200"
+          check_code "/solutions/meta-ads-fatigue" "200"
+          check_code "/vs/arcads" "200"
+          check_code "/vs/creatify" "200"
+          check_code "/guides/detect-meta-ads-fatigue" "200"
+          check_code "/guides/paused-draft-creative-testing-workflow" "200"
+          check_code "/llms.txt" "200"
+          check_code "/llms-full.txt" "200"
+          check_code "/robots.txt" "200"
+          check_code "/sitemap.xml" "200"
+
+          # Verify robots.txt blocks Next.js RSC bot storm
+          curl -s http://127.0.0.1:3100/robots.txt | grep -q "_rsc="
+
+          # Preset scan works
+          PRESET_CODE=$(curl -s -o /tmp/preset.json -w "%{http_code}" -X POST http://127.0.0.1:3100/api/ad-engine/scan \
+            -H "Content-Type: application/json" -d '{"preset":"novaemail.online"}')
+          echo "POST /api/ad-engine/scan (preset) -> HTTP ${PRESET_CODE}"
+          test "$PRESET_CODE" = "200"
+          grep -q '"readinessScore":92' /tmp/preset.json
+
+          # Live real domain scan works
+          LIVE_CODE=$(curl -s -o /tmp/live.json -w "%{http_code}" -X POST http://127.0.0.1:3100/api/ad-engine/scan \
+            -H "Content-Type: application/json" -d '{"url":"https://novaemail.online"}')
+          echo "POST /api/ad-engine/scan (live novaemail.online) -> HTTP ${LIVE_CODE}"
+          test "$LIVE_CODE" = "200"
+
+          # SSRF guards must return 400
+          for bad in "http://127.0.0.1" "http://169.254.169.254/latest/meta-data" "http://localhost:8080" "http://10.0.0.1" "http://192.168.1.1" "http://[::1]"; do
+            bc=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:3100/api/ad-engine/scan \
+              -H "Content-Type: application/json" -d "{\"url\":\"${bad}\"}")
+            echo "SSRF ${bad} -> HTTP ${bc} (expected 400)"
+            test "$bc" = "400"
+          done
+
+          # Unauthenticated cron & render callback must return 401
+          CRON_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:3100/api/cron/ad-fatigue)
+          echo "POST /api/cron/ad-fatigue (unauth) -> HTTP ${CRON_CODE}"
+          test "$CRON_CODE" = "401"
+
+          CB_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:3100/api/ad-engine/render/callback \
+            -H "Content-Type: application/json" -d '{"jobId":"j_1234","creativeId":"c_1234","status":"rendered"}')
+          echo "POST /api/ad-engine/render/callback (unsigned) -> HTTP ${CB_CODE}"
+          test "$CB_CODE" = "401"
+
+          # Verify zero purple hex leakage in homepage HTML
+          ! curl -s http://127.0.0.1:3100/ | grep -qiE '#(8b5cf6|a855f7|9333ea|7c3aed|6d28d9)'
+          echo "ALL_SMOKE_CHECKS_PASSED"

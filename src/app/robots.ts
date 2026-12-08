@@ -1,6 +1,15 @@
 import type { MetadataRoute } from "next";
 
-const DISALLOW = ["/dashboard/", "/api/", "/sign-in", "/sign-up", "/settings", "/checkout/"];
+const DISALLOW = [
+  "/dashboard/",
+  "/api/",
+  "/sign-in",
+  "/sign-up",
+  "/settings",
+  "/checkout/",
+  "/*?_rsc=",
+  "/*&_rsc=",
+];
 
 export default function robots(): MetadataRoute.Robots {
   return {

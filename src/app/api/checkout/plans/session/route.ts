@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       if (isAdPlan) {
         return NextResponse.json(
           {
-            error: `Motion Ad Engine Stripe price (${key}) is not activated yet. Configure STRIPE_PRICE_${key.toUpperCase()} in Vercel environment variables or choose a Legacy Creator Studio plan below.`,
+            error: `Motion Ad Engine Stripe price (${key}) is not activated yet. Configure STRIPE_PRICE_${key.toUpperCase()} in NexaCloud environment variables or choose a Legacy Creator Studio plan below.`,
           },
           { status: 400 },
         );
