@@ -1,45 +1,54 @@
 name: Render HyperFrames Motion Ad (Cloud MP4)
 
 on:
+  schedule:
+    - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       job_id:
-        description: "NOVA render job ID"
-        required: true
+        description: "NOVA render job ID (leave blank to drain queued jobs)"
+        required: false
         type: string
       creative_id:
         description: "NOVA creative ID"
-        required: true
+        required: false
         type: string
       user_id:
         description: "Clerk user ID"
-        required: true
+        required: false
         type: string
       html_url:
         description: "Public R2 URL to standalone HyperFrames HTML"
-        required: true
+        required: false
         type: string
       ratio:
         description: "Aspect ratio (9:16, 4:5, 1:1)"
-        required: true
+        required: false
         default: "9:16"
         type: string
       callback_url:
         description: "Signed NOVA callback URL"
-        required: true
+        required: false
         type: string
+
+concurrency:
+  group: nova-mp4-render-worker
+  cancel-in-progress: false
 
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
+      EVENT_NAME: ${{ github.event_name }}
       JOB_ID: ${{ inputs.job_id }}
       CREATIVE_ID: ${{ inputs.creative_id }}
       USER_ID: ${{ inputs.user_id }}
       HTML_URL: ${{ inputs.html_url }}
-      RATIO: ${{ inputs.ratio }}
-      CALLBACK_URL: ${{ inputs.callback_url }}
+      RATIO: ${{ inputs.ratio || '9:16' }}
+      CALLBACK_URL: ${{ inputs.callback_url || 'https://www.novvideos.online/api/ad-engine/render/callback' }}
+      APP_URL: "https://www.novvideos.online"
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
       R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -47,12 +56,53 @@ jobs:
       R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
       RENDER_CALLBACK_SECRET: ${{ secrets.RENDER_CALLBACK_SECRET || secrets.CRON_SECRET }}
     steps:
-      - name: Setup Node.js 22 & Python 3
+      - name: Claim queued MP4 jobs (fast exit when idle)
+        id: claim
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          job_id = (os.environ.get("JOB_ID") or "").strip()
+          html_url = (os.environ.get("HTML_URL") or "").strip()
+          if job_id and html_url:
+              jobs = [{
+                  "jobId": job_id,
+                  "creativeId": (os.environ.get("CREATIVE_ID") or "manual").strip(),
+                  "userId": (os.environ.get("USER_ID") or "smoke").strip(),
+                  "htmlUrl": html_url,
+                  "ratio": (os.environ.get("RATIO") or "9:16").strip(),
+                  "callbackUrl": (os.environ.get("CALLBACK_URL") or "").strip(),
+              }]
+          else:
+              secret = (os.environ.get("CRON_SECRET") or "").strip()
+              if not secret:
+                  print("NO_CRON_SECRET: skipping queue poll")
+                  jobs = []
+              else:
+                  req = urllib.request.Request(
+                      f"{os.environ['APP_URL']}/api/cron/render-queue?limit=3",
+                      headers={"Authorization": f"Bearer {secret}", "User-Agent": "NOVA-RenderWorker/2.0"},
+                      method="POST",
+                  )
+                  with urllib.request.urlopen(req, timeout=25) as r:
+                      data = json.loads(r.read().decode("utf-8"))
+                  jobs = data.get("jobs") or []
+
+          with open("/tmp/nova-render-jobs.json", "w", encoding="utf-8") as f:
+              json.dump(jobs, f)
+          print(f"CLAIMED_JOBS={len(jobs)}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"count={len(jobs)}\n")
+          PY
+
+      - name: Setup Node.js 22
+        if: steps.claim.outputs.count != '0'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install FFmpeg & Playwright Chromium
+        if: steps.claim.outputs.count != '0'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           mkdir -p /tmp/hf-runner && cd /tmp/hf-runner
@@ -61,7 +111,7 @@ jobs:
           npx playwright install chromium
 
       - name: Capture deterministic 30fps frames & encode H.264 MP4
-        id: encode
+        if: steps.claim.outputs.count != '0'
         run: |
           node - <<'EOF'
           const fs = require("node:fs");
@@ -71,26 +121,23 @@ jobs:
           const { chromium } = require("/tmp/hf-runner/node_modules/playwright");
           const { S3Client, PutObjectCommand } = require("/tmp/hf-runner/node_modules/@aws-sdk/client-s3");
 
-          const jobId = process.env.JOB_ID;
-          const creativeId = process.env.CREATIVE_ID;
-          const userId = process.env.USER_ID;
-          const htmlUrl = process.env.HTML_URL;
-          const ratio = process.env.RATIO || "9:16";
-          const callbackUrl = process.env.CALLBACK_URL;
+          const jobs = JSON.parse(fs.readFileSync("/tmp/nova-render-jobs.json", "utf8"));
           const cbSecret = (process.env.RENDER_CALLBACK_SECRET || "").trim();
+          const r2 = new S3Client({
+            region: "auto",
+            endpoint: process.env.R2_ENDPOINT,
+            credentials: {
+              accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
+              secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
+            },
+          });
+          const base = (process.env.R2_PUBLIC_URL || "").replace(/\/$/, "");
 
-          const dims =
-            ratio === "1:1"
-              ? { width: 1080, height: 1080 }
-              : ratio === "4:5"
-                ? { width: 1080, height: 1350 }
-                : { width: 1080, height: 1920 };
-
-          async function notify(payload) {
+          async function notify(callbackUrl, payload) {
             if (!callbackUrl || !cbSecret) return;
             const raw = JSON.stringify(payload);
             const sig = crypto.createHmac("sha256", cbSecret).update(raw, "utf8").digest("hex");
-            await fetch(callbackUrl, {
+            const r = await fetch(callbackUrl, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -98,86 +145,113 @@ jobs:
               },
               body: raw,
             });
+            console.log(`CALLBACK ${payload.status} -> HTTP ${r.status}`);
           }
 
           (async () => {
-            await notify({ jobId, creativeId, status: "rendering" });
-            const outDir = "/tmp/hf-frames";
-            fs.mkdirSync(outDir, { recursive: true });
-
             const browser = await chromium.launch({ headless: true });
-            const page = await browser.newPage({ viewport: dims, deviceScaleFactor: 1 });
-            const target = htmlUrl.includes("?") ? `${htmlUrl}&capture=1` : `${htmlUrl}?capture=1`;
-            await page.goto(target, { waitUntil: "networkidle", timeout: 30000 });
-            await page.evaluate(() => document.fonts.ready);
+            let failed = 0;
 
-            const meta = await page.evaluate(() => window.__hfMeta || { fps: 30, duration: 10 });
-            const fps = Number(meta.fps) || 30;
-            const duration = Number(meta.duration) || 10;
-            const totalFrames = Math.round(fps * duration);
+            for (const job of jobs) {
+              const { jobId, creativeId, userId, htmlUrl, ratio, callbackUrl } = job;
+              const dims =
+                ratio === "1:1"
+                  ? { width: 1080, height: 1080 }
+                  : ratio === "4:5"
+                    ? { width: 1080, height: 1350 }
+                    : { width: 1080, height: 1920 };
+              const outDir = `/tmp/hf-frames-${jobId}`;
+              fs.rmSync(outDir, { recursive: true, force: true });
+              fs.mkdirSync(outDir, { recursive: true });
 
-            for (let i = 0; i < totalFrames; i += 1) {
-              const sec = i / fps;
-              await page.evaluate((t) => window.__hfSeek && window.__hfSeek(t), sec);
-              const file = path.join(outDir, `frame_${String(i).padStart(4, "0")}.png`);
-              await page.screenshot({ path: file, type: "png" });
+              try {
+                await notify(callbackUrl, { jobId, creativeId, status: "rendering" });
+                const page = await browser.newPage({ viewport: dims, deviceScaleFactor: 1 });
+                const target = htmlUrl.includes("?") ? `${htmlUrl}&capture=1` : `${htmlUrl}?capture=1`;
+                await page.goto(target, { waitUntil: "domcontentloaded", timeout: 30000 });
+                await page.waitForFunction(() => typeof window.__hfSeek === "function", { timeout: 15000 });
+                await Promise.race([
+                  page.evaluate(() => document.fonts.ready),
+                  new Promise((r) => setTimeout(r, 5000)),
+                ]);
+                await Promise.race([
+                  page.evaluate(() =>
+                    Promise.all(
+                      Array.from(document.images).map((img) =>
+                        img.complete
+                          ? Promise.resolve()
+                          : new Promise((res) => {
+                              img.addEventListener("load", res, { once: true });
+                              img.addEventListener("error", res, { once: true });
+                            }),
+                      ),
+                    ),
+                  ),
+                  new Promise((r) => setTimeout(r, 7000)),
+                ]);
+
+                const meta = await page.evaluate(() => window.__hfMeta || { fps: 30, duration: 10 });
+                const fps = Math.max(15, Math.min(60, Number(meta.fps) || 30));
+                const duration = Math.max(2, Math.min(30, Number(meta.duration) || 10));
+                const totalFrames = Math.round(fps * duration);
+
+                for (let i = 0; i < totalFrames; i += 1) {
+                  const sec = i / fps;
+                  await page.evaluate((t) => window.__hfSeek && window.__hfSeek(t), sec);
+                  const file = path.join(outDir, `frame_${String(i).padStart(4, "0")}.png`);
+                  await page.screenshot({ path: file, type: "png" });
+                }
+                await page.close();
+
+                const mp4Path = `/tmp/${jobId}.mp4`;
+                execFileSync("ffmpeg", [
+                  "-y",
+                  "-framerate", String(fps),
+                  "-i", path.join(outDir, "frame_%04d.png"),
+                  "-c:v", "libx264",
+                  "-pix_fmt", "yuv420p",
+                  "-crf", "19",
+                  "-movflags", "+faststart",
+                  mp4Path,
+                ], { stdio: "inherit" });
+
+                const thumbIdx = Math.min(18, Math.max(0, totalFrames - 1));
+                const thumbPath = path.join(outDir, `frame_${String(thumbIdx).padStart(4, "0")}.png`);
+                const mp4Buf = fs.readFileSync(mp4Path);
+                const mp4Key = `users/${userId}/ad-engine/${jobId}.mp4`;
+                const thumbKey = `users/${userId}/ad-engine/${jobId}.png`;
+
+                await r2.send(new PutObjectCommand({
+                  Bucket: process.env.R2_BUCKET,
+                  Key: mp4Key,
+                  Body: mp4Buf,
+                  ContentType: "video/mp4",
+                }));
+                await r2.send(new PutObjectCommand({
+                  Bucket: process.env.R2_BUCKET,
+                  Key: thumbKey,
+                  Body: fs.readFileSync(thumbPath),
+                  ContentType: "image/png",
+                }));
+
+                const mp4Url = `${base}/${mp4Key}`;
+                const thumbUrl = `${base}/${thumbKey}`;
+                await notify(callbackUrl, { jobId, creativeId, status: "rendered", mp4Url, thumbUrl });
+                console.log(`RENDERED_OK: ${mp4Url} (${mp4Buf.length} bytes, ${totalFrames} frames)`);
+                fs.rmSync(outDir, { recursive: true, force: true });
+                fs.rmSync(mp4Path, { force: true });
+              } catch (err) {
+                failed += 1;
+                console.error(`RENDER_FAIL ${jobId}:`, err);
+                await notify(callbackUrl, {
+                  jobId,
+                  creativeId,
+                  status: "failed",
+                  errorMessage: String(err && err.message ? err.message : err).slice(0, 450),
+                }).catch(() => {});
+              }
             }
             await browser.close();
-
-            const mp4Path = `/tmp/${jobId}.mp4`;
-            execFileSync("ffmpeg", [
-              "-y",
-              "-framerate", String(fps),
-              "-i", path.join(outDir, "frame_%04d.png"),
-              "-c:v", "libx264",
-              "-pix_fmt", "yuv420p",
-              "-crf", "19",
-              "-movflags", "+faststart",
-              mp4Path,
-            ], { stdio: "inherit" });
-
-            const thumbPath = path.join(outDir, "frame_0018.png");
-            const r2 = new S3Client({
-              region: "auto",
-              endpoint: process.env.R2_ENDPOINT,
-              credentials: {
-                accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
-                secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
-              },
-            });
-
-            const mp4Key = `users/${userId}/ad-engine/${jobId}.mp4`;
-            const thumbKey = `users/${userId}/ad-engine/${jobId}.png`;
-            await r2.send(new PutObjectCommand({
-              Bucket: process.env.R2_BUCKET,
-              Key: mp4Key,
-              Body: fs.readFileSync(mp4Path),
-              ContentType: "video/mp4",
-            }));
-            await r2.send(new PutObjectCommand({
-              Bucket: process.env.R2_BUCKET,
-              Key: thumbKey,
-              Body: fs.readFileSync(thumbPath),
-              ContentType: "image/png",
-            }));
-
-            const base = (process.env.R2_PUBLIC_URL || "").replace(/\/$/, "");
-            await notify({
-              jobId,
-              creativeId,
-              status: "rendered",
-              mp4Url: `${base}/${mp4Key}`,
-              thumbUrl: `${base}/${thumbKey}`,
-            });
-            console.log(`RENDERED_OK: ${base}/${mp4Key}`);
-          })().catch(async (err) => {
-            console.error(err);
-            await notify({
-              jobId,
-              creativeId,
-              status: "failed",
-              errorMessage: String(err && err.message ? err.message : err).slice(0, 450),
-            });
-            process.exit(1);
-          });
+            if (failed > 0 && failed === jobs.length) process.exit(1);
+          })();
           EOF

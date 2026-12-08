@@ -6,16 +6,61 @@ import { activatePaidVideoCycle, deactivatePaidVideoCycle } from "@/lib/freeGene
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PRICE_TO_PLAN = {
-  "price_1TTbBXPsIezuzlaECvxgoy59": "basic",
-  "price_1TTbElPsIezuzlaEdfyVUJw7": "basic",
-  "price_1TTbORPsIezuzlaEwyo0LYhF": "plus",
-  "price_1TTbQHPsIezuzlaE7gXw5TEb": "plus",
-  "price_1TTbVuPsIezuzlaEiJP3ukGR": "ultra",
-  "price_1TTbbDPsIezuzlaESnMNcqne": "ultra",
-  "price_1TTbkxPsIezuzlaEysolpSAz": "business",
-  "price_1TTbirPsIezuzlaECJ38sSiO": "business",
-};
+const VALID_PLANS = new Set([
+  "basic",
+  "plus",
+  "ultra",
+  "business",
+  "ad_starter",
+  "ad_growth",
+  "ad_scale",
+]);
+
+function buildPriceToPlanMap() {
+  const map = {
+    // Legacy Creator Studio prices
+    "price_1TTbBXPsIezuzlaECvxgoy59": "basic",
+    "price_1TTbElPsIezuzlaEdfyVUJw7": "basic",
+    "price_1TTbORPsIezuzlaEwyo0LYhF": "plus",
+    "price_1TTbQHPsIezuzlaE7gXw5TEb": "plus",
+    "price_1TTbVuPsIezuzlaEiJP3ukGR": "ultra",
+    "price_1TTbbDPsIezuzlaESnMNcqne": "ultra",
+    "price_1TTbkxPsIezuzlaEysolpSAz": "business",
+    "price_1TTbirPsIezuzlaECJ38sSiO": "business",
+    // NOVA 2.0 Motion Ad Engine live prices ($99 / $249 / $499)
+    "price_1UkONbPsIezuzlaE3hdQJrg8": "ad_starter",
+    "price_1UkONcPsIezuzlaEf0xey30V": "ad_starter",
+    "price_1UkONdPsIezuzlaEfNM9Ys4M": "ad_growth",
+    "price_1UkONdPsIezuzlaEKsJl4eRm": "ad_growth",
+    "price_1UkONfPsIezuzlaE2FC7zSHK": "ad_scale",
+    "price_1UkONgPsIezuzlaE4k3fKdhB": "ad_scale",
+  };
+  const envBindings = [
+    ["STRIPE_PRICE_AD_STARTER_MONTHLY", "ad_starter"],
+    ["STRIPE_PRICE_AD_STARTER_ANNUAL", "ad_starter"],
+    ["STRIPE_PRICE_AD_GROWTH_MONTHLY", "ad_growth"],
+    ["STRIPE_PRICE_AD_GROWTH_ANNUAL", "ad_growth"],
+    ["STRIPE_PRICE_AD_SCALE_MONTHLY", "ad_scale"],
+    ["STRIPE_PRICE_AD_SCALE_ANNUAL", "ad_scale"],
+  ];
+  for (const [envKey, planName] of envBindings) {
+    const val = String(process.env[envKey] || "").trim();
+    if (val) map[val] = planName;
+  }
+  return map;
+}
+
+function resolvePlanFromPrice(priceId, lookupKey = "", metadataPlan = "") {
+  const map = buildPriceToPlanMap();
+  if (priceId && map[priceId]) return map[priceId];
+  const lk = String(lookupKey || "").toLowerCase();
+  if (lk.includes("ad_scale")) return "ad_scale";
+  if (lk.includes("ad_growth")) return "ad_growth";
+  if (lk.includes("ad_starter")) return "ad_starter";
+  const mp = String(metadataPlan || "").toLowerCase().trim();
+  if (VALID_PLANS.has(mp)) return mp;
+  return "basic";
+}
 
 function invoiceSubscriptionId(invoice) {
   return String(
@@ -28,11 +73,12 @@ function invoiceSubscriptionId(invoice) {
 function subscriptionDetails(subscription, fallbackBilling = "monthly") {
   const item = subscription?.items?.data?.[0] || {};
   const priceId = String(item?.price?.id || "");
+  const lookupKey = String(item?.price?.lookup_key || "");
   const interval = String(item?.price?.recurring?.interval || fallbackBilling || "month").toLowerCase();
   const billingInterval = interval === "year" || interval === "annual" ? "annual" : "monthly";
   const periodStart = Number(item.current_period_start || subscription?.current_period_start || 0);
   const periodEnd = Number(item.current_period_end || subscription?.current_period_end || 0);
-  const plan = PRICE_TO_PLAN[priceId] || "basic";
+  const plan = resolvePlanFromPrice(priceId, lookupKey, subscription?.metadata?.plan || "");
   return { item, priceId, plan, billingInterval, periodStart, periodEnd };
 }
 
@@ -108,10 +154,8 @@ export async function POST(request) {
       try {
         const subscription = await stripe.subscriptions.retrieve(String(session.subscription));
         const details = subscriptionDetails(subscription, metadata.billing || "monthly");
-        const requestedPlan = String(metadata.plan || "").toLowerCase();
-        const plan = ["basic", "plus", "ultra", "business"].includes(requestedPlan)
-          ? requestedPlan
-          : details.plan;
+        const requestedPlan = String(metadata.plan || "").toLowerCase().trim();
+        const plan = VALID_PLANS.has(requestedPlan) ? requestedPlan : details.plan;
         const billing = metadata.billing || details.billingInterval;
 
         await activatePlanSubscription({
@@ -134,6 +178,7 @@ export async function POST(request) {
         console.log(`[stripe webhook] initial paid subscription plan=${plan} billing=${billing} userId=${userId}`);
       } catch (err) {
         console.error("[stripe webhook] checkout activation error:", err);
+        return NextResponse.json({ error: "Activation failed" }, { status: 500 });
       }
     }
   }
@@ -174,11 +219,41 @@ export async function POST(request) {
             fallbackBilling: details.billingInterval,
           });
 
-          console.log(`[stripe webhook] renewal paid plan=${details.plan} userId=${userId} videoQuota=20`);
+          console.log(`[stripe webhook] renewal paid plan=${details.plan} userId=${userId}`);
         }
       } catch (err) {
         console.error("[stripe webhook] renewal error:", err);
       }
+    }
+  }
+
+  if (event.type === "customer.subscription.updated") {
+    const subscription = event.data.object;
+    const subscriptionId = String(subscription.id || "");
+    const customerId = String(subscription.customer || "");
+    const status = String(subscription.status || "");
+    try {
+      const user = await findUserByStripe({ customerId, subscriptionId });
+      if (user) {
+        const userId = String(user.clerk_id || user.id);
+        const details = subscriptionDetails(subscription);
+        if (status === "active" || status === "trialing") {
+          await activatePlanSubscription({
+            userId,
+            plan: details.plan,
+            stripeCustomerId: customerId,
+            stripeSubscriptionId: subscriptionId,
+            billingInterval: details.billingInterval,
+          });
+        } else if (status === "past_due" || status === "unpaid") {
+          await queryD1(
+            `UPDATE users SET subscription_status = ? WHERE id = ? OR clerk_id = ?`,
+            [status, userId, userId]
+          );
+        }
+      }
+    } catch (err) {
+      console.error("[stripe webhook] subscription.updated error:", err);
     }
   }
 
