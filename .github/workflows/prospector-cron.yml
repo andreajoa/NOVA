@@ -1,0 +1,76 @@
+name: NOVA Prospector Round (NovaMail · up to 500/day)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run preview only (no emails sent)"
+        type: boolean
+        default: true
+      max_sends:
+        description: "Max emails for this round (1-50)"
+        type: string
+        default: "10"
+  schedule:
+    # 10 weekday hourly rounds across 08:35–17:35 ET (13:35–22:35 UTC) x up to 50/round = 500/day capacity.
+    # Offset from CiteShelf (minute 10 vs 35). Respects sending_enabled flag, warmup ramp & shared SES brake.
+    - cron: "35 13,14,15,16,17,18,19,20,21,22 * * 1-5"
+
+concurrency:
+  group: nova-prospector-round
+  cancel-in-progress: false
+
+jobs:
+  prospector-round:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Run batched NOVA Prospector sends (10 per call, up to 50/round)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://www.novvideos.online' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          ROUND_MAX: ${{ github.event_name == 'workflow_dispatch' && inputs.max_sends || '50' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::notice::CRON_SECRET not set; skipping."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+
+          app_url = os.environ["APP_URL"].rstrip("/")
+          secret = os.environ["CRON_SECRET"]
+          dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
+          round_max = max(1, min(50, int(os.environ.get("ROUND_MAX", "50"))))
+          sent_round = 0
+
+          while sent_round < round_max:
+              chunk = min(10, round_max - sent_round)
+              qs = f"mode=send&dryRun={'true' if dry_run else 'false'}&max={chunk}"
+              req = urllib.request.Request(
+                  f"{app_url}/api/cron/prospector?{qs}",
+                  headers={"Authorization": f"Bearer {secret}", "User-Agent": "NOVA-Sender/2.0"},
+                  method="POST",
+              )
+              with urllib.request.urlopen(req, timeout=65) as r:
+                  data = json.loads(r.read().decode("utf-8"))
+              results = data.get("results") or []
+              ok_now = sum(1 for x in results if x.get("outcome") in ("sent", "dry_run"))
+              sent_round += ok_now
+              health = data.get("health") or {}
+              print(json.dumps({
+                  "chunk": chunk,
+                  "ok_now": ok_now,
+                  "sent_round": sent_round,
+                  "sentToday": health.get("sentToday"),
+                  "cap": health.get("effectiveDailyCap"),
+                  "remainingToday": health.get("remainingToday"),
+                  "blockedReason": data.get("blockedReason"),
+              }))
+              if dry_run or data.get("blockedReason") or ok_now == 0:
+                  break
+              if int(health.get("remainingToday") or 0) <= 0:
+                  break
+              time.sleep(2.0)
+          PY

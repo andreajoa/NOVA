@@ -1,0 +1,255 @@
+name: NOVA Prospector 24/7 High-Volume Discovery & Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      discover:
+        description: "Max pre-verified (email+MX) domains to push per run (10-60)"
+        type: string
+        default: "25"
+      enrich_passes:
+        description: "Number of live 6-pillar audit passes (each audits 3 stores, 1-8)"
+        type: string
+        default: "4"
+      target:
+        description: "Pause OSM fetching once qualified buffer reaches this count"
+        type: string
+        default: "1200"
+  schedule:
+    # Runs 24/7 every 2 hours (12x/day, offset from CiteShelf) — feeds up to 500 emails/day pipeline permanently
+    - cron: "43 */2 * * *"
+
+concurrency:
+  group: nova-prospector-harvest
+  cancel-in-progress: false
+
+jobs:
+  harvest-24-7:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 24/7 OSM store discovery + parallel email & MX pre-verifier + live audit
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://www.novvideos.online' }}
+          DISCOVER: ${{ github.event_name == 'workflow_dispatch' && inputs.discover || '25' }}
+          ENRICH_PASSES: ${{ github.event_name == 'workflow_dispatch' && inputs.enrich_passes || '4' }}
+          TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || '1200' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::notice::CRON_SECRET not set; skipping harvest."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import concurrent.futures, json, os, re, ssl, time, urllib.parse, urllib.request
+
+          app_url = os.environ["APP_URL"].rstrip("/")
+          secret = os.environ["CRON_SECRET"]
+          discover_cap = max(10, min(60, int(os.environ.get("DISCOVER", "25"))))
+          enrich_passes = max(1, min(8, int(os.environ.get("ENRICH_PASSES", "4"))))
+          target_q = max(50, min(2000, int(os.environ.get("TARGET", "1200"))))
+          ssl_ctx = ssl.create_default_context()
+
+          def call_api(method, qs, payload=None, timeout=65):
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              hdrs = {"Authorization": f"Bearer {secret}", "User-Agent": "NOVA-Harvest/2.0"}
+              if data is not None:
+                  hdrs["Content-Type"] = "application/json"
+              req = urllib.request.Request(f"{app_url}/api/cron/prospector?{qs}", data=data, headers=hdrs, method=method)
+              with urllib.request.urlopen(req, timeout=timeout) as r:
+                  return json.loads(r.read().decode("utf-8"))
+
+          st = call_api("GET", "mode=status", timeout=25)
+          counts = st.get("counts") or {}
+          has_postal = bool(st.get("hasPostal"))
+          q_now = int(counts.get("qualified", 0))
+          new_now = int(counts.get("new", 0))
+          print("STATUS_BEFORE:", json.dumps({"qualified": q_now, "new": new_now, "sending": counts.get("sending", 0), "hasPostal": has_postal}))
+
+          zones_no_addr = [
+              ("Sydney CBD", "AU", (-33.88, 151.19, -33.85, 151.22)),
+              ("Melbourne CBD", "AU", (-37.82, 144.95, -37.79, 144.98)),
+              ("Brisbane", "AU", (-27.48, 153.01, -27.45, 153.04)),
+              ("Perth", "AU", (-31.96, 115.84, -31.93, 115.88)),
+              ("Adelaide", "AU", (-34.94, 138.58, -34.91, 138.62)),
+              ("Auckland", "NZ", (-36.87, 174.74, -36.83, 174.79)),
+              ("Wellington", "NZ", (-41.30, 174.76, -41.27, 174.79)),
+              ("Christchurch", "NZ", (-43.54, 172.62, -43.51, 172.66)),
+              ("Dublin", "IE", (53.33, -6.28, 53.36, -6.24)),
+              ("Cork", "IE", (51.89, -8.49, 51.91, -8.46)),
+              ("Galway", "IE", (53.26, -9.07, 53.28, -9.04)),
+              ("Singapore Orchard", "SG", (1.29, 103.82, 1.32, 103.86)),
+              ("Cape Town", "ZA", (-33.94, 18.40, -33.91, 18.44)),
+              ("Johannesburg Sandton", "ZA", (-26.12, 28.03, -26.09, 28.07)),
+              ("London Soho", "GB", (51.50, -0.15, 51.52, -0.11)),
+              ("London Shoreditch", "GB", (51.52, -0.09, 51.54, -0.05)),
+              ("London Chelsea", "GB", (51.48, -0.18, 51.50, -0.14)),
+              ("Manchester", "GB", (53.46, -2.26, 53.49, -2.22)),
+              ("Birmingham", "GB", (52.46, -1.92, 52.49, -1.88)),
+              ("Edinburgh", "GB", (55.94, -3.22, 55.96, -3.17)),
+              ("Glasgow", "GB", (55.85, -4.28, 55.87, -4.23)),
+              ("Bristol", "GB", (51.44, -2.62, 51.47, -2.57)),
+              ("Leeds", "GB", (53.79, -1.56, 53.81, -1.53)),
+              ("Brighton", "GB", (50.81, -0.16, 50.84, -0.12)),
+              ("Oxford", "GB", (51.74, -1.27, 51.76, -1.24)),
+              ("Cambridge", "GB", (52.19, 0.11, 52.22, 0.14)),
+              ("Bath", "GB", (51.37, -2.37, 51.39, -2.35)),
+              ("York", "GB", (53.95, -1.09, 53.97, -1.07)),
+              ("Liverpool", "GB", (53.40, -2.99, 53.42, -2.96)),
+              ("Newcastle", "GB", (54.96, -1.63, 54.99, -1.59)),
+              ("Cardiff", "GB", (51.47, -3.19, 51.49, -3.16)),
+              ("Belfast", "GB", (54.58, -5.95, 54.61, -5.91)),
+              ("Nottingham", "GB", (52.94, -1.16, 52.96, -1.13)),
+              ("Sheffield", "GB", (53.37, -1.49, 53.39, -1.45)),
+              ("Exeter", "GB", (50.71, -3.55, 50.73, -3.51)),
+              ("Norwich", "GB", (52.62, 1.28, 52.64, 1.31)),
+              ("Southampton", "GB", (50.89, -1.42, 50.92, -1.39)),
+              ("Gold Coast", "AU", (-28.02, 153.41, -27.98, 153.44)),
+              ("Canberra", "AU", (-35.29, 149.12, -35.26, 149.15)),
+              ("Hobart", "AU", (-42.89, 147.31, -42.87, 147.34)),
+          ]
+          zones_us_ca = [
+              ("New York SoHo", "US", (40.71, -74.01, 40.74, -73.98)),
+              ("Los Angeles Melrose", "US", (34.07, -118.38, 34.09, -118.34)),
+              ("Austin Downtown", "US", (30.25, -97.76, 30.28, -97.73)),
+              ("Chicago Loop", "US", (41.88, -87.65, 41.91, -87.62)),
+              ("Miami Wynwood", "US", (25.79, -80.21, 25.81, -80.18)),
+              ("Seattle Capitol Hill", "US", (47.60, -122.34, 47.63, -122.31)),
+              ("Denver RiNo", "US", (39.75, -105.00, 39.78, -104.97)),
+              ("Toronto Queen West", "CA", (43.64, -79.41, 43.66, -79.38)),
+              ("Vancouver Gastown", "CA", (49.27, -123.13, 49.29, -123.10)),
+          ]
+          zones = zones_no_addr + (zones_us_ca if has_postal else [])
+          mirrors = [
+              "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+              "https://overpass-api.de/api/interpreter",
+              "https://overpass.kumi.systems/api/interpreter",
+              "https://lz4.overpass-api.de/api/interpreter",
+          ]
+          shop_filter = 'clothes|shoes|jewelry|boutique|cosmetics|perfumery|beauty|furniture|interior_decoration|gift|sports|bicycle|watches|bag|outdoor|electronics|pet|toys|coffee|chocolate|wine|florist|optician'
+          webmail = {"gmail.com","yahoo.com","hotmail.com","outlook.com","icloud.com","live.com","me.com","aol.com","proton.me","protonmail.com","zoho.com"}
+          bad_local = {"noreply","no-reply","donotreply","postmaster","abuse","privacy","legal","gdpr","dpo","security","webmaster","jobs","careers","unsubscribe","dmca"}
+          skip_hosts = {"facebook.com","instagram.com","tiktok.com","twitter.com","x.com","youtube.com","linkedin.com","pinterest.com","linktr.ee","shopify.com","etsy.com","amazon.com","ebay.com","google.com"}
+
+          def norm_dom(raw):
+              s = re.sub(r"^https?://", "", (raw or "").strip().lower())
+              s = re.sub(r"^www\.", "", s).split("/")[0].split("?")[0].split(":")[0]
+              if not re.match(r"^[a-z0-9][a-z0-9.-]*\.[a-z]{2,18}$", s) or ".." in s:
+                  return None
+              for sh in skip_hosts:
+                  if s == sh or s.endswith("." + sh):
+                      return None
+              return s
+
+          def has_mx(dom):
+              try:
+                  req = urllib.request.Request(
+                      f"https://cloudflare-dns.com/dns-query?name={urllib.parse.quote(dom)}&type=MX",
+                      headers={"Accept": "application/dns-json", "User-Agent": "NOVA-Harvest/2.0"},
+                  )
+                  d = json.loads(urllib.request.urlopen(req, timeout=4).read())
+                  return any(a.get("type") == 15 and not str(a.get("data","")).strip().endswith(" .") for a in (d.get("Answer") or []))
+              except Exception:
+                  return False
+
+          def pick_email(html, dom):
+              found = re.findall(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,18}", html)
+              ranked = []
+              for raw in found:
+                  e = raw.lower().strip(".")
+                  local, edom = e.split("@", 1)
+                  if edom in webmail or local in bad_local:
+                      continue
+                  if re.search(r"\.(png|jpg|jpeg|webp|gif|svg|css|js)$", edom):
+                      continue
+                  if edom != dom and not edom.endswith("." + dom):
+                      continue
+                  prio = 0 if local in ("hello","marketing","growth","info","contact","hi","sales","team","shop","store","press") else 1
+                  ranked.append((prio, e))
+              ranked.sort()
+              return ranked[0][1] if ranked else None
+
+          def verify_candidate(cand):
+              dom, company, country, niche, osm_email = cand
+              if osm_email:
+                  em = osm_email.lower().strip()
+                  if "@" in em:
+                      loc, ed = em.split("@", 1)
+                      if (ed == dom or ed.endswith("." + dom)) and ed not in webmail and loc not in bad_local:
+                          if has_mx(ed):
+                              return {"domain": dom, "email": em, "company": company, "country": country, "niche": niche, "source": "osm_tag"}
+              for path in ("", "/contact", "/pages/contact"):
+                  try:
+                      req = urllib.request.Request(
+                          f"https://{dom}{path}",
+                          headers={"User-Agent": "Mozilla/5.0 (compatible; NovaAdEngineBot/1.0; +https://www.novvideos.online)"},
+                      )
+                      raw = urllib.request.urlopen(req, timeout=5, context=ssl_ctx).read(180_000).decode("utf-8", "ignore")
+                      em = pick_email(raw, dom)
+                      if em and has_mx(em.split("@", 1)[1]):
+                          return {"domain": dom, "email": em, "company": company, "country": country, "niche": niche, "source": "osm_web"}
+                  except Exception:
+                      if path == "":
+                          return None
+              return None
+
+          if q_now < target_q:
+              slot = int(time.time() // 7200)
+              pick_zones = [zones[(slot * 2 + k) % len(zones)] for k in range(3)]
+              candidates = {}
+              for zname, ctry, (s, w, n, e) in pick_zones:
+                  query = f'[out:json][timeout:18];node["shop"~"^({shop_filter})$"]["website"]({s},{w},{n},{e});out 120;'
+                  elements = []
+                  for mir in mirrors:
+                      try:
+                          req = urllib.request.Request(mir, data=urllib.parse.urlencode({"data": query}).encode(), headers={"User-Agent": "NOVA-Harvest/2.0"})
+                          resp = json.loads(urllib.request.urlopen(req, timeout=22).read())
+                          elements = resp.get("elements") or []
+                          print(f"OSM {zname} ({mir.split('/')[2]}): {len(elements)} nodes")
+                          break
+                      except Exception as ex:
+                          print(f"OSM {zname} fail {mir.split('/')[2]}: {type(ex).__name__}")
+                  for el in elements:
+                      tags = el.get("tags") or {}
+                      dom = norm_dom(tags.get("website") or tags.get("contact:website") or "")
+                      if not dom or dom in candidates:
+                          continue
+                      candidates[dom] = (
+                          dom,
+                          (tags.get("name") or dom)[:85],
+                          ctry,
+                          (tags.get("shop") or "retail").replace("_", " ").title()[:40],
+                          tags.get("email") or tags.get("contact:email") or "",
+                      )
+                  if len(candidates) >= 110:
+                      break
+
+              cand_list = list(candidates.values())[:110]
+              verified = []
+              t0 = time.time()
+              with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+                  for res in pool.map(verify_candidate, cand_list):
+                      if res:
+                          verified.append(res)
+                          if len(verified) >= discover_cap:
+                              break
+              print(f"PREVERIFY: checked={len(cand_list)} verified={len(verified)} elapsed={time.time()-t0:.1f}s")
+              if verified:
+                  imp = call_api("POST", "mode=import", {"items": verified}, timeout=45)
+                  print("IMPORT_RES:", json.dumps(imp))
+          else:
+              print(f"BUFFER_FULL: qualified={q_now} >= target={target_q}")
+
+          for i in range(enrich_passes):
+              try:
+                  er = call_api("POST", "mode=enrich&limit=3", timeout=60)
+                  print(f"ENRICH_{i+1}:", json.dumps(er))
+                  if int(er.get("processed", 0)) == 0:
+                      break
+              except Exception as ex:
+                  print(f"ENRICH_{i+1}_ERR:", ex)
+                  break
+
+          st_after = call_api("GET", "mode=status", timeout=25)
+          print("STATUS_AFTER:", json.dumps(st_after.get("counts") or {}))
+          PY

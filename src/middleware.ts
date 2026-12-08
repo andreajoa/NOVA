@@ -11,6 +11,8 @@ const isPublicRoute = createRouteMatcher([
   "/api/ad-engine/scan",
   "/api/ad-engine/render/callback",
   "/api/ad-engine/shopify/webhooks",
+  "/api/ad-engine/unsubscribe",
+  "/api/ad-engine/prospector-preview",
   "/api/cron(.*)",
   "/ad-audit(.*)",
   "/solutions(.*)",
@@ -51,6 +53,8 @@ function shouldBypassClerk(pathname: string): boolean {
     pathname === "/api/ad-engine/scan" ||
     pathname === "/api/ad-engine/render/callback" ||
     pathname === "/api/ad-engine/shopify/webhooks" ||
+    pathname === "/api/ad-engine/unsubscribe" ||
+    pathname === "/api/ad-engine/prospector-preview" ||
     pathname.startsWith("/api/cron") ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
