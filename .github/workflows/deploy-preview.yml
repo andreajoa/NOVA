@@ -1,0 +1,535 @@
+name: Deploy Online Preview (Cloudflare Workers)
+
+on:
+  push:
+    branches: [feat/nova-motion-ad-engine]
+    paths:
+      - "src/**"
+      - "public/**"
+      - ".github/workflows/deploy-preview.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: nova-cloud-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.repository == 'andreajoa/NOVA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      CLOUDFLARE_ACCOUNT_ID: "7ef2450965811249288bc35188f7cbf9"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_PREVIEW_TOKEN }}
+      NEXT_PUBLIC_APP_URL: "https://nova-preview.andrealmeidashop.workers.dev"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_bm92YS1jaS1wbGFjZWhvbGRlci5jbGVyay5hY2NvdW50cy5kZXYk"
+      CLERK_SECRET_KEY: "sk_test_nova_ci_placeholder_key_only"
+      STRIPE_SECRET_KEY: "sk_test_nova_ci_placeholder"
+    steps:
+      - name: Check preview deploy token availability
+        id: guard
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "CF_PREVIEW_TOKEN not present; skipping preview deploy cleanly."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout branch
+        if: steps.guard.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        if: steps.guard.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (cloud runner)
+        if: steps.guard.outputs.enabled == 'true'
+        run: npm ci
+
+      - name: Apply ephemeral preview-only Clerk shim (runner workspace only)
+        if: steps.guard.outputs.enabled == 'true'
+        run: |
+          node - <<'EOF'
+          const fs = require("node:fs");
+
+          // Remove ClerkProvider + PromoPopup ONLY in ephemeral preview bundle so zero external clerk.accounts.dev calls fail on workers.dev
+          let layout = fs.readFileSync("src/app/layout.tsx", "utf8");
+          layout = layout
+            .replace(/import\s+\{\s*ClerkProvider\s*\}\s+from\s+["']@clerk\/nextjs["'];?\n?/, "")
+            .replace(/<ClerkProvider>/g, "")
+            .replace(/<\/ClerkProvider>/g, "")
+            .replace(/<PromoPopup\s*\/>\n?/, "");
+          fs.writeFileSync("src/app/layout.tsx", layout, "utf8");
+
+          // Replace Clerk Show/UserButton ONLY in ephemeral preview navbar with clean preview CTA + badge
+          let topnav = fs.readFileSync("src/components/TopNav.jsx", "utf8");
+          topnav = topnav
+            .replace(/import\s+\{\s*Show,\s*UserButton\s*\}\s+from\s+["']@clerk\/nextjs["'];?\n?/, "")
+            .replace(/import\s+CreditBalancePill\s+from\s+["']@\/components\/CreditBalancePill["'];?\n?/, "")
+            .replace(
+              /<Show when="signed-out">[\s\S]*?<\/Show>\s*<Show when="signed-in">[\s\S]*?<\/Show>/,
+              `<span className="hidden rounded-lg border border-[#10B981]/40 bg-[#10B981]/10 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#10B981] xl:inline-flex">Live Preview</span>
+               <Link href="/dashboard/ad-engine" className="rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-[#050505] no-underline transition hover:bg-[#c7ef00] md:px-5">Open Studio →</Link>`
+            );
+          fs.writeFileSync("src/components/TopNav.jsx", topnav, "utf8");
+
+          // Guard CreditBalanceCard inside Sidebar for preview
+          if (fs.existsSync("src/components/CreditBalanceCard.jsx")) {
+            fs.writeFileSync(
+              "src/components/CreditBalanceCard.jsx",
+              `"use client"; export default function CreditBalanceCard(){ return (<div className="mx-3 mb-3 rounded-2xl border border-[#D7FF00]/25 bg-[#D7FF00]/8 p-3.5 font-mono text-[10px] text-[#D7FF00]"><div className="font-black uppercase tracking-wider">Preview Mode</div><div className="mt-1 text-[#F5F5F0]/60">Interactive sandbox · Production untouched</div></div>); }\n`,
+              "utf8"
+            );
+          }
+          EOF
+
+      - name: Build Next.js 16 production bundle (cloud runner)
+        if: steps.guard.outputs.enabled == 'true'
+        run: npm run build
+
+      - name: Export static prerendered pages, RSC payloads & crawler files
+        if: steps.guard.outputs.enabled == 'true'
+        run: |
+          mkdir -p /tmp/nova-preview-assets/_next
+          cp -R .next/static /tmp/nova-preview-assets/_next/static
+          if [ -d public/nova ]; then cp -R public/nova /tmp/nova-preview-assets/nova; fi
+          for f in fav2_nova.png favicon.ico apple-icon.png; do
+            if [ -f "public/$f" ]; then cp "public/$f" "/tmp/nova-preview-assets/$f"; fi
+          done
+
+          node - <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const { spawn } = require("node:child_process");
+
+          const srcRoot = ".next/server/app";
+          const dstRoot = "/tmp/nova-preview-assets";
+          const targets = [
+            "index",
+            "ad-audit",
+            "pricing",
+            "dashboard/ad-engine",
+            "solutions/shopify-brands",
+            "solutions/meta-ads-fatigue",
+            "solutions/dtc-agencies",
+            "solutions/saas-launch-motion",
+            "vs/arcads",
+            "vs/creatify",
+            "vs/pencil-ai",
+            "vs/manual-editors",
+            "guides/detect-meta-ads-fatigue",
+            "guides/hyperframes-motion-ads-vs-ai-avatars",
+            "guides/high-converting-9x16-hook-formulas",
+            "guides/paused-draft-creative-testing-workflow",
+          ];
+          for (const t of targets) {
+            for (const ext of [".html", ".rsc"]) {
+              const s = path.join(srcRoot, t + ext);
+              if (fs.existsSync(s)) {
+                const d = path.join(dstRoot, t + ext);
+                fs.mkdirSync(path.dirname(d), { recursive: true });
+                fs.copyFileSync(s, d);
+              }
+            }
+          }
+
+          // Boot next start briefly solely to snapshot live llms.txt, llms-full.txt, robots.txt & sitemap.xml
+          const logFd = fs.openSync("/tmp/snap.log", "w");
+          const srv = spawn("node", ["./node_modules/next/dist/bin/next", "start", "-p", "3105", "-H", "127.0.0.1"], {
+            stdio: ["ignore", logFd, logFd],
+            detached: true,
+          });
+          const stop = () => { try { process.kill(-srv.pid, "SIGKILL"); } catch {} };
+          (async () => {
+            for (let i = 0; i < 15; i += 1) {
+              try {
+                const r = await fetch("http://127.0.0.1:3105/robots.txt", { signal: AbortSignal.timeout(2000) });
+                if (r.ok) break;
+              } catch {}
+              await new Promise((r) => setTimeout(r, 600));
+            }
+            for (const p of ["robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt"]) {
+              const r = await fetch(`http://127.0.0.1:3105/${p}`, { signal: AbortSignal.timeout(5000) });
+              if (!r.ok) throw new Error(`Failed snapshot /${p}: ${r.status}`);
+              fs.writeFileSync(path.join(dstRoot, p), await r.text(), "utf8");
+            }
+            // Add preview notice in robots.txt on workers.dev preview host only
+            fs.writeFileSync(
+              path.join(dstRoot, "robots-prod-sample.txt"),
+              fs.readFileSync(path.join(dstRoot, "robots.txt"), "utf8"),
+              "utf8"
+            );
+            console.log("SNAPSHOT_OK");
+          })()
+            .then(() => { stop(); process.exit(0); })
+            .catch((e) => { console.error(e); stop(); process.exit(1); });
+          EOF
+
+      - name: Write Cloudflare Edge Preview Worker & deploy via Wrangler
+        if: steps.guard.outputs.enabled == 'true'
+        run: |
+          mkdir -p /tmp/nova-cf-worker
+          cat <<'EOF' > /tmp/nova-cf-worker/worker.mjs
+          const SPECIMENS = {
+            "novaemail.online": {
+              brandName: "NovaMail",
+              domain: "novaemail.online",
+              productTitle: "Email Marketing, CRM & API",
+              hookHeadline: "Unlimited Contacts. Zero Contact Tax.",
+              subheadline: "Email marketing, visual automations and a Resend-compatible API from your own verified domain.",
+              offerBadge: "FROM $12 / MO",
+              priceLabel: "$12/mo · 10k emails",
+              proofQuote: "Verified live platform: 2048-bit DKIM, SPF & DMARC plus unlimited subscribers on every tier.",
+              proofMetricLabel: "LIVE SPECIMEN",
+              proofMetricValue: "$12",
+              bullets: [
+                "Unlimited contacts — pay only for emails sent",
+                "1-click SPF, DKIM & DMARC domain auth",
+                "Built-in Kanban CRM, funnels & webhooks",
+              ],
+              ctaText: "Start Sending",
+              imageUrl: "https://novaemail.online/og.png",
+              accentColor: "#D7FF00",
+              templateId: "kinetic-hook",
+              ratio: "9:16",
+            },
+            "citeshelf.online": {
+              brandName: "CiteShelf",
+              domain: "citeshelf.online",
+              productTitle: "AI Shopping & GEO Engine",
+              hookHeadline: "Get Cited Inside ChatGPT Search.",
+              subheadline: "Publish llms-full.txt, clean .md product mirrors and AI shopping feeds directly from Cloudflare edge.",
+              offerBadge: "FREE 8-PILLAR SCAN",
+              priceLabel: "From $49/mo",
+              proofQuote: "Checks 16 AI crawlers, llms.txt, llms-full.txt, JSON-LD & Speakable DOM signals live.",
+              proofMetricLabel: "AI CRAWLERS",
+              proofMetricValue: "16/16",
+              bullets: [
+                "Full llms-full.txt hosted with zero truncation",
+                "Clean per-SKU Markdown mirrors on Cloudflare",
+                "Live Meta Llama 3.3 prompt & gap tracker",
+              ],
+              ctaText: "Run Free Audit",
+              imageUrl: "",
+              accentColor: "#10B981",
+              templateId: "verified-proof",
+              ratio: "9:16",
+            },
+          };
+
+          const BLOCKED = new Set([
+            "localhost", "localhost.localdomain", "metadata.google.internal",
+            "metadata.goog", "169.254.169.254", "instance-data", "0.0.0.0", "::1", "::",
+          ]);
+
+          function isPrivateIp(host) {
+            const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+            if (h === "::1" || h === "::" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")) return true;
+            const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+            if (!m) return false;
+            const [a, b] = [Number(m[1]), Number(m[2])];
+            if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+            if (a === 169 && b === 254) return true;
+            if (a === 172 && b >= 16 && b <= 31) return true;
+            if (a === 192 && b === 168) return true;
+            if (a === 100 && b >= 64 && b <= 127) return true;
+            return false;
+          }
+
+          function validateUrl(raw) {
+            const s = String(raw || "").trim();
+            if (!s || s.length > 2048) throw new Error("Please enter a valid public store or product URL.");
+            const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+            if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Only HTTP and HTTPS URLs are permitted.");
+            if (u.username || u.password) throw new Error("URLs containing embedded credentials are blocked.");
+            const host = u.hostname.toLowerCase();
+            if (!host || !host.includes(".") || BLOCKED.has(host) || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost") || host.endsWith(".arpa")) {
+              throw new Error("Private, local, or internal hostnames are blocked.");
+            }
+            if (isPrivateIp(host)) throw new Error("Private or loopback IP addresses are blocked.");
+            if (u.port && u.port !== "80" && u.port !== "443") throw new Error("Only standard ports 80 and 443 are permitted.");
+            return u;
+          }
+
+          function decodeEnt(s) {
+            return String(s || "")
+              .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+              .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+              .replace(/\s+/g, " ").trim();
+          }
+
+          function pickMeta(html, keys) {
+            for (const k of keys) {
+              const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              const r1 = new RegExp(`<meta[^>]+(?:property|name)=["']${esc}["'][^>]+content=["']([^"']+)["']`, "i");
+              const r2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${esc}["']`, "i");
+              const m = html.match(r1) || html.match(r2);
+              if (m?.[1]) return decodeEnt(m[1]);
+            }
+            return "";
+          }
+
+          function buildHooks(brand, title, desc, price, domain) {
+            const shortT = title.length > 42 ? title.slice(0, 39).trimEnd() + "..." : title;
+            const pBit = price ? ` — ${price}` : "";
+            const dClean = (desc || `Explore ${shortT} on ${domain}.`).slice(0, 110);
+            return [
+              { angle: "Pattern Interrupt · Direct Outcome", funnel: "TOF", headline: `Stop Scrolling. Meet ${brand}.`, subheadline: dClean, cta: "Shop Now", recommendedTemplate: "kinetic-hook", rationale: "Opens with bold kinetic contrast inside 0.8s to boost 3-second thumb-stop rate." },
+              { angle: "Problem / Fix Split", funnel: "MOF", headline: `Why Teams Switch To ${brand}`, subheadline: `Built around real results — zero bloated setup on ${domain}.`, cta: "See How It Works", recommendedTemplate: "before-after-split", rationale: "Dual-pane comparison isolates friction vs payoff for mid-funnel evaluators." },
+              { angle: "Verified Proof & Specs", funnel: "MOF", headline: "Every Spec. Zero Guesswork.", subheadline: `${shortT}${pBit}. Transparent features straight from ${domain}.`, cta: "Inspect Details", recommendedTemplate: "metric-ticker", rationale: "Monospace ledger format converts skeptical buyers better than hype copy." },
+              { angle: "Price Anchor / Offer", funnel: "BOF", headline: price ? `Get Started From ${price}` : `Upgrade With ${brand} Today`, subheadline: `Ready right now at ${domain} — refresh stale retargeting ads fast.`, cta: "Claim Offer", recommendedTemplate: "price-drop-flash", rationale: "Sharp price anchor + rotated real media card closes warm cart abandoners." },
+              { angle: "Editorial Brand Poster", funnel: "TOF", headline: `${shortT}, Rebuilt Fast.`, subheadline: "High-contrast typography + real media built for Meta Reels & Feed.", cta: "Explore Live", recommendedTemplate: "editorial-manychat", rationale: "Paper-to-obsidian visual inversion stands out in dark social feeds." },
+            ];
+          }
+
+          function presetResponse(dom) {
+            const p = SPECIMENS[dom];
+            const isNm = dom === "novaemail.online";
+            return {
+              url: `https://${dom}`, domain: dom, brandName: p.brandName, title: p.productTitle,
+              description: p.subheadline, priceLabel: p.priceLabel, currency: "USD",
+              imageUrl: p.imageUrl, images: p.imageUrl ? [p.imageUrl] : [],
+              platform: isNm ? "Next.js + Cloudflare" : "Cloudflare Workers",
+              readinessScore: isNm ? 92 : 88, grade: isNm ? "A+" : "A",
+              pillars: [
+                { id: "hero-media", label: "High-res product / OG image", score: isNm ? 20 : 14, maxScore: 20, status: isNm ? "pass" : "warn", detail: isNm ? "Verified live OG preview card available for motion framing." : "Kinetic vector-first specimen ready; upload a product screenshot for photo frames." },
+                { id: "hook-clarity", label: "Scroll-stop headline (H1 / OG)", score: 20, maxScore: 20, status: "pass", detail: `Clear headline: "${p.hookHeadline}"` },
+                { id: "price-offer", label: "Visible price / offer anchor", score: 20, maxScore: 20, status: "pass", detail: `Verified public entry pricing: ${p.priceLabel}.` },
+                { id: "structured-data", label: "Product / Offer JSON-LD schema", score: 15, maxScore: 15, status: "pass", detail: "SoftwareApplication & Offer JSON-LD schema published." },
+                { id: "proof-cta", label: "Trust signals & clear CTA", score: 13, maxScore: 15, status: "pass", detail: "First-party proof claims paired with direct CTA." },
+                { id: "pixel", label: "Meta Pixel / conversion tracking", score: isNm ? 4 : 6, maxScore: 10, status: "warn", detail: "Install Meta Pixel & Conversions API before activating spend." },
+              ],
+              hooks: buildHooks(p.brandName, p.productTitle, p.subheadline, p.priceLabel, p.domain),
+              hookProvider: "deterministic", samplePayload: p, scannedAt: new Date().toISOString(), isPreset: true,
+            };
+          }
+
+          function evalFatigue(spend, ctr, prevCtr, freq, roas, prevRoas) {
+            let score = 0;
+            if (freq >= 4.2) score += 36; else if (freq >= 3.2) score += 26; else if (freq >= 2.5) score += 14;
+            const ctrD = prevCtr > 0 ? ((ctr - prevCtr) / prevCtr) * 100 : 0;
+            if (prevCtr > 0 && ctrD <= -30) score += 30; else if (prevCtr > 0 && ctrD <= -18) score += 20; else if (ctr > 0 && ctr < 0.75) score += 18; else if (ctr > 0 && ctr < 1.1) score += 8;
+            const roasD = prevRoas > 0 ? ((roas - prevRoas) / prevRoas) * 100 : 0;
+            if (prevRoas > 0 && roasD <= -28) score += 26; else if (prevRoas > 0 && roasD <= -15) score += 16; else if (spend >= 200 && roas > 0 && roas < 1.4) score += 16;
+            if (spend >= 1000) score += 8; else if (spend >= 300) score += 4;
+            score = Math.max(0, Math.min(100, Math.round(score)));
+            if (score >= 70) return { score, level: "critical", recommendation: "Launch 3 fresh Kinetic Hook + Split Comparison PAUSED drafts immediately and rotate spend." };
+            if (score >= 48) return { score, level: "fatigued", recommendation: "Queue 2 new motion angles (Price Anchor Flash + Floating Proof Card) before CPA spikes further." };
+            if (score >= 28) return { score, level: "watch", recommendation: "Monitor over next 72h. Swap the first 2.5s visual hook if CTR slips another 10%." };
+            return { score, level: "healthy", recommendation: "Creative is holding strong. Keep running and bank 1 backup hook." };
+          }
+
+          function json(data, status = 200) {
+            return new Response(JSON.stringify(data), {
+              status,
+              headers: {
+                "Content-Type": "application/json; charset=utf-8",
+                "Cache-Control": "no-store",
+                "X-Robots-Tag": "noindex, nofollow",
+              },
+            });
+          }
+
+          const previewHeaders = (res, ctOverride) => {
+            const h = new Headers(res.headers);
+            h.set("X-Robots-Tag", "noindex, nofollow");
+            if (ctOverride) h.set("Content-Type", ctOverride);
+            return new Response(res.body, { status: res.status, headers: h });
+          };
+
+          export default {
+            async fetch(request, env) {
+              const url = new URL(request.url);
+              const path = url.pathname;
+
+              if (path === "/api/ad-engine/scan" && request.method === "POST") {
+                try {
+                  const body = await request.json();
+                  if (body.preset && !body.url && SPECIMENS[body.preset]) {
+                    return json(presetResponse(body.preset));
+                  }
+                  const target = validateUrl(body.url);
+                  let current = target;
+                  let html = "";
+                  for (let hop = 0; hop <= 3; hop += 1) {
+                    const r = await fetch(current.toString(), {
+                      redirect: "manual",
+                      headers: { "User-Agent": "Mozilla/5.0 (compatible; NovaAdEngineBot/1.0; +https://www.novvideos.online)", Accept: "text/html,*/*;q=0.8" },
+                      signal: AbortSignal.timeout(9000),
+                    });
+                    if (r.status >= 300 && r.status < 400) {
+                      const loc = r.headers.get("location");
+                      if (!loc) break;
+                      current = validateUrl(new URL(loc, current).toString());
+                      continue;
+                    }
+                    html = (await r.text()).slice(0, 350000);
+                    break;
+                  }
+                  const dom = current.hostname.toLowerCase().replace(/^www\./, "");
+                  const titleTag = decodeEnt((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").slice(0, 140));
+                  const h1 = decodeEnt((html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "").replace(/<[^>]+>/g, " ").slice(0, 120));
+                  const ogTitle = pickMeta(html, ["og:title", "twitter:title"]);
+                  const siteName = pickMeta(html, ["og:site_name", "application-name"]);
+                  const desc = pickMeta(html, ["og:description", "description", "twitter:description"]);
+                  const rawImg = pickMeta(html, ["og:image", "og:image:secure_url", "twitter:image"]);
+                  let img = "";
+                  if (rawImg) { try { img = new URL(rawImg, current).toString(); } catch {} }
+                  const low = html.toLowerCase();
+                  const platform = low.includes("cdn.shopify.com") ? "Shopify" : low.includes("woocommerce") ? "WooCommerce" : low.includes("/_next/") ? "Next.js" : low.includes("webflow") ? "Webflow" : "Custom Web";
+                  const price = pickMeta(html, ["product:price:amount", "og:price:amount"]) || (html.replace(/<script[\s\S]*?<\/script>/gi, " ").match(/(?:US\$|\$|£|€)\s?\d{1,4}(?:[.,]\d{2})?(?:\s*\/\s*mo(?:nth)?)?/i)?.[0] || "");
+                  const priceLabel = price && !/^[$£€]/.test(price) ? `$${price}` : price;
+                  const hasLd = /application\/ld\+json/i.test(html) && /product|softwareapplication|offer/i.test(html);
+                  const hasPixel = low.includes("fbq(") || low.includes("connect.facebook.net");
+                  const hasProof = /\b(verified|customers|trusted|guarantee|reviews|live)\b/i.test(low);
+                  const hasCta = /<(?:a|button)[^>]*>\s*(?:buy|shop|start|try|get started|book|claim)/i.test(html);
+                  const brand = (siteName || dom.split(".")[0] || dom).replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 42);
+                  const title = (ogTitle || h1 || titleTag || brand).slice(0, 90);
+                  const pillars = [
+                    { id: "hero-media", label: "High-res product / OG image", score: img ? 20 : 4, maxScore: 20, status: img ? "pass" : "gap", detail: img ? "Public OG/product image extracted for motion framing." : "No og:image detected." },
+                    { id: "hook-clarity", label: "Scroll-stop headline (H1 / OG)", score: title.length >= 10 && title.length <= 75 ? 20 : 12, maxScore: 20, status: title.length >= 10 && title.length <= 75 ? "pass" : "warn", detail: `Detected: "${title.slice(0, 64)}"` },
+                    { id: "price-offer", label: "Visible price / offer anchor", score: priceLabel ? 20 : 6, maxScore: 20, status: priceLabel ? "pass" : "warn", detail: priceLabel ? `Found offer anchor: ${priceLabel}.` : "No explicit price parsed; add offer badge in Scene 2." },
+                    { id: "structured-data", label: "Product / Offer JSON-LD schema", score: hasLd ? 15 : 4, maxScore: 15, status: hasLd ? "pass" : "gap", detail: hasLd ? "Structured schema detected." : "Add Product/Offer JSON-LD." },
+                    { id: "proof-cta", label: "Trust signals & clear CTA", score: (hasProof ? 8 : 2) + (hasCta ? 7 : 2), maxScore: 15, status: hasProof && hasCta ? "pass" : "warn", detail: hasProof && hasCta ? "Direct CTA & trust keywords present." : "Pair clear proof block with a single CTA." },
+                    { id: "pixel", label: "Meta Pixel / conversion tracking", score: hasPixel ? 10 : 4, maxScore: 10, status: hasPixel ? "pass" : "warn", detail: hasPixel ? "Meta Pixel detected." : "No Meta Pixel detected." },
+                  ];
+                  const readinessScore = pillars.reduce((s, p) => s + p.score, 0);
+                  const grade = readinessScore >= 90 ? "A+" : readinessScore >= 82 ? "A" : readinessScore >= 74 ? "B+" : readinessScore >= 65 ? "B" : readinessScore >= 52 ? "C" : "D";
+                  const hooks = buildHooks(brand, title, desc, priceLabel, dom);
+                  return json({
+                    url: current.toString(), domain: dom, brandName: brand, title, description: desc,
+                    priceLabel, currency: "USD", imageUrl: img, images: img ? [img] : [], platform,
+                    readinessScore, grade, pillars, hooks, hookProvider: "deterministic",
+                    samplePayload: {
+                      brandName: brand, domain: dom, productTitle: title.slice(0, 56),
+                      hookHeadline: hooks[0].headline, subheadline: hooks[0].subheadline,
+                      offerBadge: priceLabel ? `OFFER · ${priceLabel}` : `${platform.toUpperCase()} STORE`,
+                      priceLabel: priceLabel || dom,
+                      proofQuote: (desc || `Live scanned from ${dom} — ready for 9:16, 4:5 & 1:1 cloud render.`).slice(0, 110),
+                      proofMetricLabel: "AD READINESS", proofMetricValue: `${readinessScore}/100`,
+                      bullets: [img ? "Real product image framed at 1080p 30fps" : "Kinetic typography built with HyperFrames + GSAP", priceLabel ? `Clear price anchor (${priceLabel}) in beat 2` : "5 direct-response angles ready for split-testing", "Uploads to Meta Ads strictly as PAUSED draft"],
+                      ctaText: hooks[0].cta, imageUrl: img, accentColor: "#D7FF00", templateId: "kinetic-hook", ratio: "9:16",
+                    },
+                    scannedAt: new Date().toISOString(),
+                  });
+                } catch (e) {
+                  const msg = e instanceof Error ? e.message : "Could not scan URL.";
+                  const client = /blocked|invalid|valid public|only http|standard ports|credentials/i.test(msg);
+                  return json({ error: msg }, client ? 400 : 502);
+                }
+              }
+
+              if (path === "/api/ad-engine/overview") {
+                return json({
+                  stores: [],
+                  products: [
+                    { id: "spec_nm", user_id: "preview", store_id: null, domain: "novaemail.online", source_url: "https://novaemail.online", title: "Email Marketing, CRM & API", brand_name: "NovaMail", description: SPECIMENS["novaemail.online"].subheadline, price_label: "$12/mo · 10k emails", image_url: "https://novaemail.online/og.png", platform: "Next.js + Cloudflare", readiness_score: 92, created_at: "2026-12-07T00:00:00Z" },
+                    { id: "spec_cs", user_id: "preview", store_id: null, domain: "citeshelf.online", source_url: "https://citeshelf.online", title: "AI Shopping & GEO Engine", brand_name: "CiteShelf", description: SPECIMENS["citeshelf.online"].subheadline, price_label: "From $49/mo", image_url: "", platform: "Cloudflare Workers", readiness_score: 88, created_at: "2026-12-07T00:00:00Z" },
+                  ],
+                  metaAccounts: [],
+                  metrics: [],
+                  creatives: [
+                    { id: "crv_prev_1", user_id: "preview", product_id: "spec_nm", title: "NovaMail · Kinetic Hook (9:16)", template_id: "kinetic-hook", ratio: "9:16", status: "draft", payload_json: JSON.stringify(SPECIMENS["novaemail.online"]), r2_mp4_url: "", r2_thumb_url: "", meta_ad_id: "", meta_status: "PAUSED", created_at: "2026-12-07T00:00:00Z", updated_at: "2026-12-07T00:00:00Z" },
+                  ],
+                  renderJobs: [],
+                  fatigueSummary: { total: 0, healthy: 0, watch: 0, fatigued: 0, critical: 0, totalSpendUsd: 0, avgFatigueScore: 0 },
+                  integrations: { d1: true, r2: true, workersAi: true, shopify: false, meta: false, renderRunner: false, novamail: false, stripeAdPlans: false },
+                });
+              }
+
+              if (path === "/api/ad-engine/hooks" && request.method === "POST") {
+                const b = await request.json().catch(() => ({}));
+                return json({ hooks: buildHooks(b.brandName || "Brand", b.productTitle || "Product", b.description || "", b.priceLabel || "", b.domain || "example.com"), provider: "deterministic" });
+              }
+
+              if (path === "/api/ad-engine/meta/import-csv" && request.method === "POST") {
+                const b = await request.json().catch(() => ({}));
+                const lines = String(b.csvText || "").replace(/\r/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+                if (lines.length < 2) return json({ error: "Paste a CSV with header + data rows." }, 400);
+                const hdr = lines[0].split(",").map((x) => x.trim().toLowerCase());
+                const ci = (...ns) => hdr.findIndex((h) => ns.some((n) => h === n || h.includes(n)));
+                const num = (v) => { const n = parseFloat(String(v || "").replace(/[^0-9.\-]/g, "")); return Number.isFinite(n) ? n : 0; };
+                const metrics = [];
+                for (let i = 1; i < lines.length; i += 1) {
+                  const c = lines[i].split(",").map((x) => x.trim());
+                  const spend = num(c[ci("spend")]);
+                  const ctr = num(c[ci("ctr")]);
+                  const pCtr = num(c[ci("prev_ctr", "baseline ctr")]);
+                  const freq = num(c[ci("freq")]);
+                  const roas = num(c[ci("roas")]);
+                  const pRoas = num(c[ci("prev_roas", "baseline roas")]);
+                  const ev = evalFatigue(spend, ctr, pCtr, freq, roas, pRoas);
+                  metrics.push({ id: `prev_${i}`, ad_name: c[ci("ad name", "name")] || `Ad ${i}`, campaign_name: c[ci("campaign")] || "Campaign", spend_usd: spend, ctr_pct: ctr, frequency: freq, roas, fatigue_score: ev.score, fatigue_level: ev.level, recommendation: ev.recommendation });
+                }
+                return json({ imported: metrics.length, critical: metrics.filter((m) => m.fatigue_level === "critical").length, fatigued: metrics.filter((m) => m.fatigue_level === "fatigued").length, metrics });
+              }
+
+              if (path === "/api/ad-engine/meta/upload-draft" && request.method === "POST") {
+                const b = await request.json().catch(() => ({}));
+                if (b.status && String(b.status).toUpperCase() !== "PAUSED") {
+                  return json({ error: "Safety lock: NOVA only uploads Meta Ads drafts with status PAUSED." }, 400);
+                }
+                return json({ ok: false, requiresSetup: true, enforcedStatus: "PAUSED", message: "Preview sandbox: status is hard-locked to PAUSED. Merge PR #30 to connect live Meta Ads accounts on www.novvideos.online." });
+              }
+
+              if (path === "/api/ad-engine/creatives" && request.method === "POST") {
+                const b = await request.json().catch(() => ({}));
+                return json({ creative: { id: "crv_preview", title: b.title || "Preview Draft", meta_status: "PAUSED" }, preview: true });
+              }
+
+              if (path === "/api/ad-engine/render" && request.method === "POST") {
+                return json({ mode: "queued_html_ready", message: "Preview sandbox: use the Export HTML button on the live stage right away. Cloud MP4 rendering activates once merged to production." });
+              }
+
+              if (path === "/api/cron/ad-fatigue" || path === "/api/ad-engine/render/callback" || path === "/api/ad-engine/shopify/webhooks") {
+                return json({ error: "Unauthorized" }, 401);
+              }
+
+              if (path.startsWith("/api/")) {
+                return json({ ok: true, preview: true, note: "Sandbox preview endpoint — production runs on www.novvideos.online" });
+              }
+
+              // Direct asset lookup first (_next/static, /nova/*, /robots.txt, /sitemap.xml, /llms.txt)
+              const clean = path.replace(/\/+$/, "") || "/";
+              const isRsc = request.headers.get("rsc") === "1" || url.searchParams.has("_rsc");
+
+              if (clean.includes(".") || clean.startsWith("/_next/")) {
+                const direct = await env.ASSETS.fetch(request);
+                if (direct.status !== 404) return previewHeaders(direct);
+              }
+
+              const targetBase = clean === "/" ? "/index" : clean;
+              if (isRsc) {
+                const rscRes = await env.ASSETS.fetch(new Request(new URL(`${targetBase}.rsc`, url.origin)));
+                if (rscRes.status === 200) return previewHeaders(rscRes, "text/x-component; charset=utf-8");
+              }
+
+              const htmlRes = await env.ASSETS.fetch(new Request(new URL(`${targetBase}.html`, url.origin)));
+              if (htmlRes.status === 200) return previewHeaders(htmlRes, "text/html; charset=utf-8");
+
+              const fallback = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin)));
+              return previewHeaders(fallback, "text/html; charset=utf-8");
+            },
+          };
+          EOF
+
+          cat <<'EOF' > /tmp/nova-cf-worker/wrangler.toml
+          name = "nova-preview"
+          main = "worker.mjs"
+          compatibility_date = "2026-11-01"
+          workers_dev = true
+
+          [assets]
+          directory = "/tmp/nova-preview-assets"
+          binding = "ASSETS"
+          run_worker_first = ["/api/*", "/", "/ad-audit", "/pricing", "/dashboard/*", "/solutions/*", "/vs/*", "/guides/*"]
+          EOF
+
+          npx --yes wrangler@4 deploy -c /tmp/nova-cf-worker/wrangler.toml
+          echo "PREVIEW_URL=https://nova-preview.andrealmeidashop.workers.dev"
