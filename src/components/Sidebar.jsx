@@ -6,67 +6,70 @@ import { useState } from "react";
 import CreditBalanceCard from "@/components/CreditBalanceCard";
 
 const navGroups = [
-  { label: null, items: [
-      { href: "/dashboard",                    label: "Dashboard",     icon: "▦" },
-      { href: "/dashboard/free",               label: "Gerar Grátis", icon: "⚡", accent: true },
-      { href: "/dashboard/viral-templates",    label: "Templates",     icon: "✦" },
-      { href: "/dashboard/projects",           label: "Projects",      icon: "▣" },
+  { label: "FLAGSHIP", items: [
+      { href: "/dashboard/ad-engine",          label: "Motion Ad Engine", icon: "◈", accent: true },
+      { href: "/ad-audit",                     label: "Free URL Audit",   icon: "◎" },
+      { href: "/dashboard",                    label: "Dashboard",        icon: "▦" },
+      { href: "/dashboard/projects",           label: "Projects",         icon: "▣" },
   ]},
-  { label: "CRIAR", items: [
-      { href: "/dashboard/models",             label: "Imagem",        icon: "⬛" },
-      { href: "/dashboard/generate",           label: "Vídeo",         icon: "▶" },
-      { href: "/dashboard/templates",          label: "UGC",           icon: "✦" },
-      { href: "/dashboard/landing-page",       label: "Landing Page",  icon: "▣" },
-      { href: "/dashboard/music-video",        label: "Music Video",   icon: "♫" },
+  { label: "LEGACY STUDIO", collapsible: true, items: [
+      { href: "/dashboard/free",               label: "Generate Free",    icon: "⚡" },
+      { href: "/dashboard/models",             label: "Image Models",     icon: "⬛" },
+      { href: "/dashboard/generate",           label: "Video Models",     icon: "▶" },
+      { href: "/dashboard/viral-templates",    label: "Viral Templates",  icon: "✦" },
+      { href: "/dashboard/templates",          label: "UGC Templates",    icon: "✦" },
+      { href: "/dashboard/landing-page",       label: "Landing Page",     icon: "▣" },
+      { href: "/dashboard/music-video",        label: "Music Video",      icon: "♫" },
   ]},
-  { label: "VÍDEO AVANÇADO", collapsible: true, items: [
-      { href: "/dashboard/talking-avatar",     label: "Talking Avatar", icon: "◉" },
-      { href: "/dashboard/video-tools",        label: "Extend Video",   icon: "➜" },
-      { href: "/dashboard/long-video",         label: "Long Video",     icon: "▤" },
-      { href: "/dashboard/story-studio",       label: "Story Studio",   icon: "◈" },
+  { label: "ADVANCED VIDEO", collapsible: true, items: [
+      { href: "/dashboard/talking-avatar",     label: "Talking Avatar",   icon: "◉" },
+      { href: "/dashboard/video-tools",        label: "Extend Video",     icon: "➜" },
+      { href: "/dashboard/long-video",         label: "Long Video",       icon: "▤" },
+      { href: "/dashboard/story-studio",       label: "Story Studio",     icon: "◈" },
   ]},
-  { label: "IA & FERRAMENTAS", collapsible: true, items: [
-      { href: "/claude",                       label: "Claude AI",      icon: "◇" },
-      { href: "/dashboard/claude-connect",     label: "Claude Connect", icon: "⌁" },
-      { href: "/dashboard/creative-agent",     label: "Creative Agent", icon: "⚡" },
-      { href: "/dashboard/characters",         label: "Characters",     icon: "◎" },
-      { href: "/dashboard/brandkit",           label: "Brand Kit",      icon: "◎" },
+  { label: "AI & TOOLS", collapsible: true, items: [
+      { href: "/claude",                       label: "Claude AI",        icon: "◇" },
+      { href: "/dashboard/claude-connect",     label: "Claude Connect",   icon: "⌁" },
+      { href: "/dashboard/creative-agent",     label: "Creative Agent",   icon: "⚡" },
+      { href: "/dashboard/characters",         label: "Characters",       icon: "◎" },
+      { href: "/dashboard/brandkit",           label: "Brand Kit",        icon: "◎" },
   ]},
-  { label: "CONTA", items: [
-      { href: "/dashboard/uploads",            label: "Uploads",        icon: "↑" },
-      { href: "/dashboard/settings/api-keys",  label: "API",            icon: "⊙" },
-      { href: "/dashboard/settings",           label: "Settings",       icon: "≡" },
+  { label: "ACCOUNT", items: [
+      { href: "/dashboard/uploads",            label: "Uploads",          icon: "↑" },
+      { href: "/dashboard/settings/api-keys",  label: "API Keys",         icon: "⊙" },
+      { href: "/dashboard/settings",           label: "Settings",         icon: "≡" },
   ]},
 ];
 
 const mobileItems = [
-  { href: "/dashboard",          label: "Home",     icon: "▦" },
-  { href: "/dashboard/free",     label: "Grátis",   icon: "⚡", accent: true },
-  { href: "/dashboard/generate", label: "Vídeo",    icon: "▶" },
-  { href: "/dashboard/models",   label: "Imagem",   icon: "⬛" },
+  { href: "/dashboard/ad-engine", label: "Ad Engine", icon: "◈", accent: true },
+  { href: "/dashboard",           label: "Home",      icon: "▦" },
+  { href: "/dashboard/generate",  label: "Video",     icon: "▶" },
+  { href: "/dashboard/models",    label: "Image",     icon: "⬛" },
 ];
 
 const mobileDrawerGroups = [
-  { label: "CRIAR", icon: "✦", items: [
-      { href: "/dashboard/templates",       label: "UGC",          icon: "✦" },
-      { href: "/dashboard/landing-page",    label: "Landing Page", icon: "▣" },
-      { href: "/dashboard/viral-templates", label: "Templates",    icon: "✦" },
-      { href: "/dashboard/music-video",     label: "Music Video",  icon: "♫" },
+  { label: "LEGACY STUDIO", icon: "✦", items: [
+      { href: "/dashboard/free",            label: "Generate Free",   icon: "⚡" },
+      { href: "/dashboard/templates",       label: "UGC Templates",   icon: "✦" },
+      { href: "/dashboard/landing-page",    label: "Landing Page",    icon: "▣" },
+      { href: "/dashboard/viral-templates", label: "Viral Templates", icon: "✦" },
+      { href: "/dashboard/music-video",     label: "Music Video",     icon: "♫" },
   ]},
-  { label: "VÍDEO AVANÇADO", icon: "▶", items: [
+  { label: "ADVANCED VIDEO", icon: "▶", items: [
       { href: "/dashboard/talking-avatar",  label: "Talking Avatar", icon: "◉" },
       { href: "/dashboard/video-tools",     label: "Extend Video",   icon: "➜" },
       { href: "/dashboard/long-video",      label: "Long Video",     icon: "▤" },
       { href: "/dashboard/story-studio",    label: "Story Studio",   icon: "◈" },
   ]},
-  { label: "IA & FERRAMENTAS", icon: "◇", items: [
+  { label: "AI & TOOLS", icon: "◇", items: [
       { href: "/claude",                    label: "Claude AI",      icon: "◇" },
       { href: "/dashboard/claude-connect",  label: "Claude Connect", icon: "⌁" },
       { href: "/dashboard/creative-agent",  label: "Creative Agent", icon: "⚡" },
       { href: "/dashboard/characters",      label: "Characters",     icon: "◎" },
       { href: "/dashboard/brandkit",        label: "Brand Kit",      icon: "◎" },
   ]},
-  { label: "CONTA", icon: "≡", items: [
+  { label: "ACCOUNT", icon: "≡", items: [
       { href: "/dashboard/uploads",           label: "Uploads",  icon: "↑" },
       { href: "/dashboard/settings/api-keys", label: "API",      icon: "⊙" },
       { href: "/dashboard/settings",          label: "Settings", icon: "≡" },
@@ -84,12 +87,13 @@ function NavGroup({ group, pathname }) {
     <div className="mb-1">
       {group.label && (
         <button
+          type="button"
           onClick={() => group.collapsible && setOpen((v) => !v)}
           className={["flex w-full items-center justify-between px-4 pb-1 pt-3", group.collapsible ? "cursor-pointer" : "cursor-default"].join(" ")}
         >
-          <span className="text-[9px] font-black tracking-[0.2em] text-white/25">{group.label}</span>
+          <span className="font-mono text-[9px] font-black tracking-[0.2em] text-white/30">{group.label}</span>
           {group.collapsible && (
-            <span className="text-[10px] text-white/20 transition-transform duration-200" style={{ display: "inline-block", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>›</span>
+            <span className="text-[10px] text-white/25 transition-transform duration-200" style={{ display: "inline-block", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>›</span>
           )}
         </button>
       )}
@@ -105,7 +109,11 @@ function NavGroup({ group, pathname }) {
                 prefetch={false}
                 className={[
                   "flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-black no-underline transition",
-                  active ? "bg-[#D7FF00] text-black" : accented ? "border border-[#D7FF00]/25 bg-[#D7FF00]/8 text-[#D7FF00]" : "text-white/45 hover:bg-white/[.04] hover:text-white",
+                  active
+                    ? "bg-[#D7FF00] text-[#050505]"
+                    : accented
+                      ? "border border-[#D7FF00]/30 bg-[#D7FF00]/10 text-[#D7FF00] hover:bg-[#D7FF00]/15"
+                      : "text-white/50 hover:bg-white/[.04] hover:text-white",
                 ].join(" ")}
               >
                 <span className="w-5 text-center text-base">{item.icon}</span>
@@ -124,7 +132,7 @@ function DrawerAccordionGroup({ group, pathname, onClose }) {
   const [open, setOpen] = useState(hasActive);
   return (
     <div className="border-b border-white/[0.06] last:border-0">
-      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-1 py-3">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-1 py-3">
         <div className="flex items-center gap-2">
           <span className="text-base leading-none text-white/40">{group.icon}</span>
           <span className="text-[10px] font-black uppercase tracking-[0.18em] text-white/55">{group.label}</span>
@@ -156,14 +164,21 @@ export default function Sidebar() {
   return (
     <>
       <aside className="hidden h-full w-[260px] shrink-0 flex-col border-r border-white/10 bg-[#050505] lg:flex">
-        <div className="flex h-24 items-center border-b border-white/10 px-7">
-          <Link href="/dashboard" prefetch={false} className="no-underline"><img src="/nova/logo-nova.jpeg" alt="NOVA" className="hidden" /></Link>
+        <div className="flex h-20 items-center justify-between border-b border-white/10 px-6">
+          <Link href="/dashboard/ad-engine" prefetch={false} className="font-mono text-[11px] font-black uppercase tracking-[0.22em] text-[#D7FF00] no-underline">
+            NOVA · AD ENGINE
+          </Link>
+          <span className="rounded bg-[#D7FF00]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#D7FF00]">
+            2.0
+          </span>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           {navGroups.map((group, i) => <NavGroup key={i} group={group} pathname={pathname} />)}
         </nav>
         <CreditBalanceCard />
-        <div className="border-t border-white/10 px-5 py-5 text-xs text-white/25">nova studio</div>
+        <div className="border-t border-white/10 px-5 py-4 font-mono text-[10px] uppercase tracking-wider text-white/30">
+          nova motion engine
+        </div>
       </aside>
 
       {mobileOpen && (
@@ -171,7 +186,7 @@ export default function Sidebar() {
           <div className="absolute bottom-[76px] left-3 right-3 max-h-[70vh] overflow-y-auto rounded-[1.5rem] border border-white/10 bg-[#050505] shadow-[0_0_80px_rgba(215,255,0,.12)]" onClick={(e) => e.stopPropagation()}>
             <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-[1.5rem] border-b border-white/10 bg-[#050505] px-5 py-4">
               <p className="text-xs font-black uppercase tracking-[0.22em] text-[#D7FF00]">Menu</p>
-              <button onClick={() => setMobileOpen(false)} className="rounded-full border border-white/10 px-3 py-1 text-xs font-black text-white/50">Close</button>
+              <button type="button" onClick={() => setMobileOpen(false)} className="rounded-full border border-white/10 px-3 py-1 text-xs font-black text-white/50">Close</button>
             </div>
             <div className="px-4 pb-2">
               {mobileDrawerGroups.map((group, i) => <DrawerAccordionGroup key={i} group={group} pathname={pathname} onClose={() => setMobileOpen(false)} />)}

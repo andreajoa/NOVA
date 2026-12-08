@@ -2,517 +2,325 @@
 
 import Link from "next/link";
 import { useState } from "react";
-const plans = [
-  {
-    name: "Basic",
-    subtitle: "For first-time AI content creators",
-    price: "$5",
-    monthlyPrice: "$7",
-    period: "/mo",
-    billing: "per month, billed annually",
-    button: "Get Basic",
-    tone: "default",
-    badge: "",
-    highlight: "",
-    features: [
-      "70 credits/mo",
-      "20 NOVA VIDEO generations/mo",
-      "5 Nano Banana Pro Generations",
-      "8 Kling 3.0 videos",
-      "Fixed amount of 70 credits/mo",
-    ],
-    included: [
-      "Access to selected models only",
-      "Parallel generations: up to 2 videos, 2 images",
-      "Early access to advanced AI features",
-      "Lowest cost per credit",
-    ],
-    unlimited: ["Seedance 2.0 Fast"],
-    freeGens: [],
-  },
-  {
-    name: "Plus",
-    subtitle: "For consistent and easy AI content creation",
-    price: "$34",
-    monthlyPrice: "$49",
-    oldPrice: "$49",
-    period: "/mo",
-    billing: "per month, billed annually",
-    button: "Get Plus",
-    tone: "lime",
-    badge: "Most Popular",
-    highlight: "Save $120 compared to monthly",
-    features: [
-      "500 credits/mo",
-      "20 NOVA VIDEO generations/mo",
-      "38 Nano Banana Pro Generations",
-      "114 Kling 3.0 videos",
-      "Lowest cost per credit",
-    ],
-    included: [
-      "Access to all models",
-      "Parallel generations: up to 6 videos, 8 images",
-      "Access to all features",
-      "Early access to advanced AI features",
-      "One 365-day Unlimited video model",
-    ],
-    unlimited: ["Seedance 2.0 Fast", "Seedance 2.0 Pro", "Kling 3.0"],
-    freeGens: ["Seedream 4.0", "Flux 2 Pro", "GPT Image"],
-  },
-  {
-    name: "Ultra",
-    subtitle: "For creators building AI projects at scale",
-    price: "$89",
-    monthlyPrice: "$129",
-    oldPrice: "$129",
-    period: "/mo",
-    billing: "per month, billed annually",
-    button: "Get Ultra",
-    tone: "blue",
-    badge: "Best Value",
-    highlight: "Save $360 compared to monthly",
-    features: [
-      "3,000 credits/mo",
-      "20 NOVA VIDEO generations/mo",
-      "230 Seedance Fast videos",
-      "343 Kling 3.0 videos",
-      "One 365-day Unlimited video model",
-    ],
-    included: [
-      "Access to all models",
-      "Parallel generations: up to 8 videos, 8 images",
-      "Access to all features",
-      "Early access to advanced AI features",
-      "Lowest cost per credit",
-    ],
-    unlimited: ["Seedance 2.0 Fast", "Seedance 2.0 Pro", "Kling 3.0", "Hailuo 3.1", "Wan 2.2"],
-    freeGens: ["Seedream 4.0", "Flux 2 Pro", "Nano Banana", "Kling 3.0", "GPT Image"],
-  },
-  {
-    name: "Business",
-    subtitle: "For agencies and small teams",
-    price: "$62",
-    monthlyPrice: "$89",
-    oldPrice: "$89",
-    period: "/seat/mo",
-    billing: "per seat/mo, billed annually",
-    button: "Get Business",
-    tone: "business",
-    badge: "Best Value",
-    highlight: "Calculated for min. 2 seats",
-    features: [
-      "3,000 credits in total/mo",
-      "20 NOVA VIDEO generations/mo",
-      "1,500 credits per seat/mo",
-      "Shared credit pool",
-      "Priority support",
-    ],
-    included: [
-      "Access to all features & models",
-      "2 to 15 members in one shared workspace",
-      "Shared credit pool",
-      "Parallel generations: up to 16 videos, 16 images",
-      "Priority support",
-    ],
-    unlimited: ["Seedance 2.0 Fast", "Seedance 2.0 Pro", "Kling 3.0", "GPT Image", "Nano Banana Pro"],
-    freeGens: ["Seedream 4.0", "Flux 2 Pro", "Kling 3.0", "GPT Image"],
-  },
+import { Check, ChevronDown, ShieldCheck } from "lucide-react";
+import { AD_ENGINE_PLANS, LEGACY_STUDIO_PLANS } from "@/lib/ad-engine/plans";
+
+const LEGACY_BUSINESS = {
+  id: "business",
+  name: "Creator Business",
+  monthlyUsd: 89,
+  annualMonthlyUsd: 62,
+  credits: "3,000 shared credits/mo",
+  note: "Legacy multi-seat generative studio workspace",
+};
+
+const MATRIX_ROWS = [
+  { label: "Cloud 1080p 30fps MP4 renders / mo", starter: "40", growth: "200", scale: "750" },
+  { label: "Standalone HyperFrames + GSAP HTML export", starter: "Unlimited", growth: "Unlimited", scale: "Unlimited" },
+  { label: "All 8 agency motion templates", starter: "Included", growth: "Included", scale: "Included" },
+  { label: "Aspect ratios (9:16, 4:5, 1:1)", starter: "All 3", growth: "All 3", scale: "All 3" },
+  { label: "Connected stores / ad accounts", starter: "1", growth: "5", scale: "Unlimited" },
+  { label: "Meta Llama 3.3 hook packs / mo", starter: "50", growth: "250", scale: "Unlimited" },
+  { label: "Shopify OAuth GraphQL catalog sync", starter: "URL scan", growth: "Live sync", scale: "Live sync" },
+  { label: "Meta Ads Fatigue Radar", starter: "Weekly CSV", growth: "Daily + alerts", scale: "Daily + API" },
+  { label: "Meta draft upload (hard-locked PAUSED)", starter: "Manual", growth: "1-click push", scale: "Batch push" },
+  { label: "White-label / zero watermark", starter: "Yes", growth: "Yes", scale: "Yes" },
 ];
 
-const compareRows = [
-  ["Concurrent Jobs", "1 concurrent job", "2 concurrent jobs", "6 concurrent jobs", "8 concurrent jobs", "16 concurrent jobs"],
-  ["Seedance 2.0 720p", "—", "—", "533 videos", "1600 videos", "1600 videos"],
-  ["Seedance 2.0 Fast 720p", "—", "48 videos", "685 videos", "2057 videos", "2057 videos"],
-  ["Kling 3.0 720p", "—", "112 videos", "1600 videos", "4800 videos", "4800 videos"],
-  ["All models", "—", "—", "—", "✓", "✓"],
-  ["7-Day Unlimited", "—", "—", "Select", "Select", "All"],
-  ["365-Day Unlimited", "—", "—", "—", "✓", "✓"],
-  ["Team workspace", "—", "—", "—", "—", "✓"],
+const PRICING_FAQS = [
+  {
+    q: "Does NOVA charge GPU credits per motion ad render?",
+    a: "No. HyperFrames + GSAP motion ads are rendered deterministically with headless Chromium + FFmpeg on cloud CPU runners, so plans include high monthly 1080p MP4 quotas with predictable flat pricing.",
+  },
+  {
+    q: "Can existing NOVA subscribers keep their legacy credit plan?",
+    a: "Yes. All legacy Creator Basic ($7), Plus ($49), Ultra ($129), and Business ($89) subscriptions and Stripe price IDs remain active and selectable below.",
+  },
+  {
+    q: "Will NOVA ever publish a live Meta Ad with active spend?",
+    a: "Never. Every Meta Marketing API upload hard-codes status: PAUSED server-side. Your team always reviews and turns on ads manually inside Meta Ads Manager.",
+  },
+  {
+    q: "Can I try the scanner before subscribing?",
+    a: "Yes — visit /ad-audit to scan any public store URL for free, preview all 8 templates live, and download a standalone HyperFrames + GSAP HTML composition without a credit card.",
+  },
 ];
-
-const faqs = [
-  "How do credits work?",
-  "Is my subscription automatically renewed?",
-  "How many videos can I generate?",
-  "How can I purchase extra credits?",
-  "How does Unlimited work?",
-  "How does 365-Day Unlimited promo work?",
-  "Can I change my plan?",
-];
-
-function CheckIcon({ blue = false }) {
-  return (
-    <span className={`mt-[2px] inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${blue ? "text-blue-400" : "text-[#D7FF00]"}`}>
-      ✓
-    </span>
-  );
-}
-
-function Pill({ children, blue = false }) {
-  return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[.14em] ${blue ? "bg-blue-600 text-white" : "bg-[#D7FF00] text-black"}`}>
-      {children}
-    </span>
-  );
-}
-
-function PlanCard({ plan, annual }) {
-  const isLime = plan.tone === "lime";
-  const isBlue = plan.tone === "blue" || plan.tone === "business";
-  const displayPrice = annual ? plan.price : plan.monthlyPrice;
-  const displayOldPrice = annual ? plan.oldPrice : "";
-  const displayBilling = annual ? plan.billing : "per month, billed monthly";
-  const displayHighlight = annual ? plan.highlight : "No annual commitment";
-
-  return (
-    <article
-      className={[
-        "relative flex min-h-[720px] flex-col overflow-hidden rounded-2xl border p-5 transition duration-300",
-        "bg-[linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))]",
-        isLime ? "border-[#D7FF00] shadow-[0_0_55px_rgba(215,255,0,.16)]" : "",
-        isBlue ? "border-blue-500/80 shadow-[0_0_55px_rgba(37,99,235,.13)]" : "",
-        !isLime && !isBlue ? "border-white/10" : "",
-      ].join(" ")}
-    >
-      <div className="pointer-events-none absolute inset-0 opacity-70">
-        {isLime && <div className="absolute -top-24 left-1/2 h-52 w-52 -translate-x-1/2 rounded-full bg-[#D7FF00]/10 blur-3xl" />}
-        {isBlue && <div className="absolute -top-24 left-1/2 h-52 w-52 -translate-x-1/2 rounded-full bg-blue-600/12 blur-3xl" />}
-      </div>
-
-      {plan.badge && (
-        <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2">
-          <div className={`rounded-b-xl px-4 py-1.5 text-[10px] font-black uppercase tracking-[.16em] ${isLime ? "bg-[#D7FF00] text-black" : "bg-blue-600 text-white"}`}>
-            ✦ {plan.badge}
-          </div>
-        </div>
-      )}
-
-      <div className="relative z-10 pt-5">
-        <h3 className={`text-sm font-black uppercase tracking-[.24em] ${isLime ? "text-[#D7FF00]" : isBlue ? "text-blue-400" : "text-white"}`}>
-          {plan.name}
-        </h3>
-        <p className="mt-3 min-h-10 text-xs leading-5 text-white/45">{plan.subtitle}</p>
-      </div>
-
-      <div className="relative z-10 mt-5 rounded-xl border border-white/8 bg-black/35 p-3">
-        <ul className="space-y-2 text-xs text-white/75">
-          {plan.features.map((item) => (
-            <li key={item} className="flex gap-2">
-              <CheckIcon blue={isBlue} />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="relative z-10 mt-6">
-        <div className="flex items-end gap-2">
-          {displayOldPrice && <span className="pb-1 text-xl font-black text-white/30 line-through">{displayOldPrice}</span>}
-          <span className="text-4xl font-black tracking-tight text-white">{displayPrice}</span>
-          <span className="pb-1 text-xs font-bold text-white/45">{plan.period}</span>
-        </div>
-        <p className="mt-1 text-[11px] text-white/45">{displayBilling}</p>
-        {displayHighlight && <p className={`mt-1 text-[11px] font-black ${isBlue ? "text-blue-300" : "text-[#D7FF00]"}`}>{displayHighlight}</p>}
-      </div>
-
-      <Link
-        href={`/checkout/plan?plan=${plan.name.toLowerCase()}&billing=${annual ? "annual" : "monthly"}`}
-        className={[
-          "relative z-10 mt-5 grid h-12 place-items-center rounded-xl text-xs font-black uppercase tracking-[.14em] no-underline transition",
-          isLime ? "bg-[#D7FF00] text-black hover:bg-[#c7ef00]" : "",
-          isBlue ? "bg-blue-600 text-white hover:bg-blue-500" : "",
-          !isLime && !isBlue ? "bg-white/10 text-white hover:bg-white/15" : "",
-        ].join(" ")}
-      >
-        {plan.button}
-      </Link>
-
-      <div className="relative z-10 mt-6 space-y-2">
-        {plan.included.map((item) => (
-          <div key={item} className="flex gap-2 text-xs leading-5 text-white/55">
-            <CheckIcon blue={isBlue} />
-            <span>{item}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="relative z-10 mt-6 border-t border-white/8 pt-5">
-        <div className="mb-3 flex items-center justify-between text-[10px] font-black uppercase tracking-[.15em] text-white/30">
-          <span>7-Day Unlimited</span>
-          <span>Learn more</span>
-        </div>
-        <div className="space-y-2">
-          {plan.unlimited.map((item) => (
-            <div key={item} className="flex items-center justify-between gap-3 rounded-lg border border-white/6 bg-black/25 px-3 py-2 text-xs text-white/55">
-              <span>{item}</span>
-              <span className="rounded-full bg-[#D7FF00] px-2 py-0.5 text-[9px] font-black text-black">UNLIMITED</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {plan.freeGens.length > 0 && (
-        <div className="relative z-10 mt-5">
-          <div className="mb-3 text-[10px] font-black uppercase tracking-[.15em] text-white/30">365-Day Unlimited & Free Gens</div>
-          <div className="space-y-2">
-            {plan.freeGens.map((item) => (
-              <div key={item} className="flex items-center justify-between gap-3 rounded-lg border border-white/6 bg-black/25 px-3 py-2 text-xs text-white/55">
-                <span>{item}</span>
-                <span className="rounded-full bg-[#D7FF00] px-2 py-0.5 text-[9px] font-black text-black">365</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </article>
-  );
-}
 
 export default function PricingPage() {
   const [annual, setAnnual] = useState(true);
-  const [openFaq, setOpenFaq] = useState(null);
+  const [showLegacy, setShowLegacy] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
+
+  const allLegacy = [...LEGACY_STUDIO_PLANS, LEGACY_BUSINESS];
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#050505] text-white">
-      <div className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_50%_0%,rgba(215,255,0,.10),transparent_32%),radial-gradient(circle_at_85%_15%,rgba(37,99,235,.16),transparent_25%),linear-gradient(180deg,#050505,#080808_50%,#050505)]" />
-<section className="relative z-10 mx-auto max-w-[1500px] px-5 pt-8">
-        <div className="relative overflow-hidden rounded-[28px] border border-[#D7FF00]/25 bg-[linear-gradient(100deg,rgba(215,255,0,.12),rgba(255,255,255,.035)_42%,rgba(37,99,235,.10))] p-6 shadow-[0_0_80px_rgba(215,255,0,.08)] md:p-9">
-          <div className="absolute right-8 top-1/2 hidden h-44 w-44 -translate-y-1/2 rounded-[36px] border border-[#D7FF00]/20 bg-[#D7FF00]/10 shadow-[0_0_90px_rgba(215,255,0,.35)] rotate-12 md:block" />
-          <div className="absolute right-20 top-14 hidden text-5xl text-[#D7FF00] md:block">✦</div>
-          <div className="absolute right-52 bottom-12 hidden text-4xl text-[#D7FF00] md:block">✦</div>
-
-          <div className="relative z-10 flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
-            <div>
-              <Pill>Limited Time</Pill>
-              <h1 className="mt-5 max-w-3xl text-3xl font-black leading-tight tracking-tight text-white md:text-5xl">
-                Create without limits. Save more.
+    <main className="min-h-screen bg-[#050505] px-5 pb-24 pt-12 text-[#F5F5F0] md:px-8">
+      <div className="mx-auto max-w-[1440px]">
+        {/* Hero Banner */}
+        <section className="relative overflow-hidden rounded-[28px] border border-[#D7FF00]/30 bg-[#0A0C09] p-7 md:p-11">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#D7FF00]/12 blur-3xl"
+          />
+          <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+            <div className="max-w-3xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#D7FF00]/35 bg-[#D7FF00]/10 px-3 py-1 font-mono text-[10px] font-black uppercase tracking-[0.18em] text-[#D7FF00]">
+                NOVA 2.0 · MOTION AD ENGINE PRICING
+              </span>
+              <h1 className="mt-4 font-display text-3xl font-extrabold leading-[1.0] tracking-[-0.03em] sm:text-5xl">
+                Predictable flat pricing for high-velocity motion ads.
               </h1>
-              <p className="mt-4 max-w-2xl text-sm leading-6 text-white/60">
-                Get <span className="font-black text-[#D7FF00]">30% OFF</span> on annual NOVA plans — including high limits, premium models and Unlimited video generation.
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#F5F5F0]/65 sm:text-base">
+                Save <span className="font-bold text-[#D7FF00]">2 months free</span> on annual
+                billing. Every tier includes real product media framing, unlimited standalone GSAP
+                HTML exports, and server-enforced{" "}
+                <span className="font-mono text-xs text-[#10B981]">PAUSED</span> Meta draft safety.
               </p>
-
-              <div className="mt-6 flex flex-wrap gap-3">
-                <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-xs font-bold text-white/65">✦ Unlimited generations</div>
-                <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-xs font-bold text-white/65">✓ Cancel anytime</div>
-              </div>
             </div>
-
-            <Link href="#plans" className="w-fit rounded-2xl bg-[#D7FF00] px-7 py-4 text-xs font-black uppercase tracking-[.14em] text-black no-underline hover:bg-[#c7ef00]">
-              30% Off Annual Plans
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/ad-audit"
+                className="rounded-xl border border-white/15 bg-white/[0.04] px-5 py-3.5 text-xs font-black uppercase tracking-[0.14em] text-[#F5F5F0] no-underline transition hover:border-[#D7FF00] hover:text-[#D7FF00]"
+              >
+                Free URL Audit
+              </Link>
+              <Link
+                href="#plans"
+                className="rounded-xl bg-[#D7FF00] px-6 py-3.5 text-xs font-black uppercase tracking-[0.14em] text-[#050505] no-underline transition hover:bg-[#c7ef00]"
+              >
+                Compare Plans ↓
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section id="plans" className="relative z-10 mx-auto max-w-[1500px] px-5 py-14">
-        <div className="text-center">
-          <h2 className="text-4xl font-black uppercase tracking-tight md:text-5xl">Pick your plan</h2>
-          <p className="mt-3 text-sm text-white/40">Scale creativity with higher limits, priority access, and early features</p>
-
-          <div className="mt-6 inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/[.035] px-4 py-2 text-xs text-white/45">
-            <span>Monthly</span>
-            <button
-              onClick={() => setAnnual(!annual)}
-              className={`relative h-6 w-11 rounded-full transition ${annual ? "bg-[#D7FF00]" : "bg-white/20"}`}
-              aria-label="Toggle annual billing"
-            >
-              <span className={`absolute top-1 h-4 w-4 rounded-full transition ${annual ? "left-6 bg-black" : "left-1 bg-white"}`} />
-            </button>
-            <span className="font-bold text-white">Annual</span>
-            <Pill>30% Off</Pill>
+        {/* Flagship Plans */}
+        <section id="plans" className="pt-14">
+          <div className="flex flex-col items-center text-center">
+            <div className="inline-flex items-center gap-3 rounded-full border border-white/12 bg-[#0A0B0A] px-4 py-2 text-xs">
+              <span className={annual ? "text-[#F5F5F0]/45" : "font-bold text-[#F5F5F0]"}>
+                Monthly
+              </span>
+              <button
+                type="button"
+                onClick={() => setAnnual((v) => !v)}
+                aria-label="Toggle annual billing"
+                className={`relative h-6 w-11 cursor-pointer rounded-full transition ${annual ? "bg-[#D7FF00]" : "bg-white/20"}`}
+              >
+                <span
+                  className={`absolute top-1 h-4 w-4 rounded-full transition ${annual ? "left-6 bg-[#050505]" : "left-1 bg-white"}`}
+                />
+              </button>
+              <span className={annual ? "font-bold text-[#F5F5F0]" : "text-[#F5F5F0]/45"}>
+                Annual
+              </span>
+              <span className="rounded-full bg-[#D7FF00]/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#D7FF00]">
+                2 MONTHS FREE
+              </span>
+            </div>
           </div>
-        </div>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-4">
-          {plans.map((plan) => (
-            <PlanCard key={plan.name} plan={plan} annual={annual} />
-          ))}
-        </div>
-
-        <p className="mx-auto mt-6 max-w-4xl text-center text-[11px] leading-5 text-white/30">
-          Prices exclude VAT and local taxes, calculated at checkout. Unlimited usage may be subject to dynamic speed adjustments during high-traffic periods.
-        </p>
-      </section>
-
-      <section className="relative z-10 mx-auto grid max-w-[1500px] gap-6 px-5 pb-16 lg:grid-cols-[1.35fr_.65fr]">
-        <div className="rounded-3xl border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02))] p-7 md:p-9">
-          <h2 className="max-w-2xl text-2xl font-black uppercase leading-tight md:text-3xl">
-            Enterprise AI video infrastructure for teams that produce at scale
-          </h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/45">
-            Tailored workflows, dedicated support, seamless onboarding, full control at scale, and no training on your data.
-          </p>
-
-          <div className="mt-7 grid gap-4 md:grid-cols-3">
-            {[
-              ["🛡️", "Security & Compliance", "Your data is never used for model training. SOC 2 Type II in progress."],
-              ["🗄️", "Data & usage rights", "You retain all rights in every AI generated output."],
-              ["⚙️", "SSO & admin control", "Set and manage roles and permissions from one dashboard."],
-            ].map(([icon, title, text]) => (
-              <div key={title} className="rounded-2xl border border-white/8 bg-black/25 p-5">
-                <div className="mb-4 text-xl">{icon}</div>
-                <h3 className="text-sm font-black">{title}</h3>
-                <p className="mt-2 text-xs leading-5 text-white/40">{text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-3xl border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02))] p-7 md:p-9">
-          <p className="text-xs font-black uppercase tracking-[.18em] text-white/35">Everything on Business Plan and...</p>
-
-          <ul className="mt-5 space-y-3 text-sm text-white/70">
-            {[
-              "Unlimited members",
-              "Custom credit amount",
-              "Dedicated model capacity",
-              "Access to all models on the platform",
-              "Volume-based discounts at the best rates",
-              "Priority queue for faster task processing",
-            ].map((item) => (
-              <li key={item} className="flex gap-3">
-                <CheckIcon />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-
-          <Link href="/contact" className="mt-7 grid h-12 w-full place-items-center rounded-xl bg-white text-xs font-black uppercase tracking-[.15em] text-black no-underline">
-            Contact Sales
-          </Link>
-          <Link href="/enterprise" className="mt-3 grid h-12 w-full place-items-center rounded-xl bg-white/10 text-xs font-black uppercase tracking-[.15em] text-white no-underline">
-            Learn More
-          </Link>
-        </div>
-      </section>
-
-      <section className="relative z-10 mx-auto max-w-[1500px] px-5 py-12">
-        <h2 className="text-center text-4xl font-black uppercase tracking-tight">Compare Plans</h2>
-
-        <div className="mt-10 overflow-hidden rounded-3xl border border-white/10 bg-black/20">
-          <div className="overflow-x-auto">
-            <div className="min-w-[980px]">
-              <div className="grid grid-cols-6 border-b border-white/8 bg-white/[.03] text-xs font-black uppercase tracking-[.14em] text-white/45">
-                <div className="p-4">Annual 30% Off</div>
-                {["Free", "Basic", "Plus", "Ultra", "Business"].map((head) => (
-                  <div key={head} className="p-4 text-center">
-                    <div className={head === "Plus" ? "text-[#D7FF00]" : head === "Business" ? "text-blue-400" : "text-white/65"}>{head}</div>
-                    <Link href="/pricing" className="mt-3 inline-block rounded-lg bg-white/10 px-4 py-2 text-[10px] text-white no-underline hover:bg-white/15">
-                      Get Plan
-                    </Link>
-                  </div>
-                ))}
-              </div>
-
-              <div className="bg-white/[.025] px-4 py-3 text-xs font-black uppercase tracking-[.14em] text-white/50">Video</div>
-
-              {compareRows.map((row) => (
-                <div key={row[0]} className="grid grid-cols-6 border-b border-white/6 text-sm text-white/55 last:border-b-0">
-                  {row.map((cell, index) => (
-                    <div
-                      key={`${row[0]}-${index}`}
+          <div className="mt-10 grid gap-6 lg:grid-cols-3">
+            {AD_ENGINE_PLANS.map((plan) => {
+              const displayPrice = annual ? plan.annualMonthlyUsd : plan.monthlyUsd;
+              return (
+                <article
+                  key={plan.id}
+                  className={[
+                    "relative flex flex-col justify-between rounded-3xl border p-7 transition",
+                    plan.highlight
+                      ? "border-[#D7FF00] bg-[#0D100B] shadow-[0_0_70px_rgba(215,255,0,0.16)]"
+                      : "border-white/10 bg-[#0A0B0A]",
+                  ].join(" ")}
+                >
+                  {plan.badge && (
+                    <span
                       className={[
-                        "p-4",
-                        index === 0 ? "font-bold text-white/70" : "text-center",
-                        cell === "✓" ? "font-black text-[#D7FF00]" : "",
-                        index === 3 && cell !== "—" && index !== 0 ? "font-black text-[#D7FF00]" : "",
+                        "absolute right-6 top-6 rounded-full px-3 py-1 font-mono text-[10px] font-black uppercase tracking-[0.14em]",
+                        plan.highlight
+                          ? "bg-[#D7FF00] text-[#050505]"
+                          : "border border-white/15 bg-white/[0.06] text-[#F5F5F0]/80",
                       ].join(" ")}
                     >
-                      {cell}
+                      {plan.badge}
+                    </span>
+                  )}
+
+                  <div>
+                    <h2 className="font-mono text-xs font-black uppercase tracking-[0.22em] text-[#D7FF00]">
+                      {plan.name}
+                    </h2>
+                    <p className="mt-2.5 min-h-[42px] text-sm text-[#F5F5F0]/60">{plan.tagline}</p>
+
+                    <div className="mt-6 flex items-baseline gap-2">
+                      <span className="font-display text-5xl font-extrabold tracking-tight text-[#F5F5F0]">
+                        ${displayPrice}
+                      </span>
+                      <span className="font-mono text-xs text-[#F5F5F0]/45">/mo</span>
                     </div>
-                  ))}
+                    <p className="mt-1 font-mono text-[11px] text-[#F5F5F0]/45">
+                      {annual
+                        ? `$${plan.annualTotalUsd.toLocaleString("en-US")} billed annually`
+                        : "Billed monthly · cancel anytime"}
+                    </p>
+
+                    <div className="mt-6 grid grid-cols-2 gap-2.5 rounded-2xl border border-white/8 bg-[#050505] p-3.5 font-mono text-[10px]">
+                      <div>
+                        <span className="block text-[#F5F5F0]/40">CLOUD MP4</span>
+                        <span className="font-bold text-[#F5F5F0]">{plan.rendersPerMonth}/mo</span>
+                      </div>
+                      <div>
+                        <span className="block text-[#F5F5F0]/40">STORES</span>
+                        <span className="font-bold text-[#F5F5F0]">{plan.storesLimit}</span>
+                      </div>
+                      <div className="col-span-2 border-t border-white/8 pt-2">
+                        <span className="block text-[#F5F5F0]/40">FATIGUE RADAR</span>
+                        <span className="font-bold text-[#10B981]">{plan.fatigueFrequency}</span>
+                      </div>
+                    </div>
+
+                    <ul className="mt-6 space-y-3 text-sm text-[#F5F5F0]/80">
+                      {plan.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2.5">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#D7FF00]" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Link
+                    href={`/checkout/plan?plan=${plan.id}&billing=${annual ? "annual" : "monthly"}`}
+                    className={[
+                      "mt-8 inline-flex h-12 w-full items-center justify-center rounded-xl text-xs font-black uppercase tracking-[0.14em] no-underline transition",
+                      plan.highlight
+                        ? "bg-[#D7FF00] text-[#050505] hover:bg-[#c7ef00]"
+                        : "border border-white/15 bg-white/[0.06] text-[#F5F5F0] hover:border-[#D7FF00] hover:text-[#D7FF00]",
+                    ].join(" ")}
+                  >
+                    Choose {plan.name} →
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="mt-6 flex items-center justify-center gap-2 font-mono text-[11px] text-[#F5F5F0]/50">
+            <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+            <span>Stripe secure checkout · Cancel anytime · Zero automatic ad spend</span>
+          </div>
+        </section>
+
+        {/* Feature Comparison Matrix */}
+        <section className="mt-16 overflow-x-auto rounded-3xl border border-white/10 bg-[#0A0B0A]">
+          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-white/10 bg-white/[0.02] font-mono text-[11px] uppercase tracking-[0.16em]">
+                <th className="px-6 py-4 text-[#F5F5F0]/55">Capability</th>
+                <th className="px-6 py-4 text-[#F5F5F0]">Starter ($99)</th>
+                <th className="px-6 py-4 text-[#D7FF00]">Growth ($249)</th>
+                <th className="px-6 py-4 text-[#F5F5F0]">Scale ($499)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MATRIX_ROWS.map((row) => (
+                <tr key={row.label} className="border-b border-white/8 last:border-b-0">
+                  <td className="px-6 py-3.5 text-[#F5F5F0]/80">{row.label}</td>
+                  <td className="px-6 py-3.5 font-mono text-xs text-[#F5F5F0]/65">{row.starter}</td>
+                  <td className="px-6 py-3.5 font-mono text-xs font-bold text-[#D7FF00]">
+                    {row.growth}
+                  </td>
+                  <td className="px-6 py-3.5 font-mono text-xs text-[#F5F5F0]/80">{row.scale}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        {/* Legacy Creator Studio Collapsible Section */}
+        <section className="mt-12 rounded-3xl border border-white/10 bg-[#0A0B0A] p-6">
+          <button
+            type="button"
+            onClick={() => setShowLegacy((v) => !v)}
+            className="flex w-full cursor-pointer items-center justify-between gap-4 text-left"
+          >
+            <div>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#F5F5F0]/45">
+                LEGACY COMPATIBILITY
+              </span>
+              <h2 className="mt-1 font-display text-xl font-extrabold text-[#F5F5F0]">
+                NOVA Creator Studio Credit Plans ($7 / $49 / $129 / $89)
+              </h2>
+              <p className="mt-1 text-xs text-[#F5F5F0]/50">
+                All existing generative video &amp; image credit plans remain available for legacy
+                studio workflows.
+              </p>
+            </div>
+            <ChevronDown
+              className={`h-5 w-5 shrink-0 text-[#D7FF00] transition-transform ${showLegacy ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          {showLegacy && (
+            <div className="mt-6 grid gap-4 border-t border-white/10 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+              {allLegacy.map((lp) => (
+                <div
+                  key={lp.id}
+                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#050505] p-5"
+                >
+                  <div>
+                    <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#F5F5F0]/75">
+                      {lp.name}
+                    </div>
+                    <div className="mt-2 font-display text-3xl font-extrabold text-[#F5F5F0]">
+                      ${annual ? lp.annualMonthlyUsd : lp.monthlyUsd}
+                      <span className="ml-1 font-mono text-xs font-normal text-[#F5F5F0]/45">
+                        /mo
+                      </span>
+                    </div>
+                    <p className="mt-1 font-mono text-[11px] text-[#D7FF00]">{lp.credits}</p>
+                    <p className="mt-2 text-xs text-[#F5F5F0]/50">{lp.note}</p>
+                  </div>
+                  <Link
+                    href={`/checkout/plan?plan=${lp.id}&billing=${annual ? "annual" : "monthly"}`}
+                    className="mt-5 inline-flex h-10 items-center justify-center rounded-xl border border-white/15 text-[11px] font-black uppercase tracking-wider text-[#F5F5F0] no-underline hover:border-[#D7FF00] hover:text-[#D7FF00]"
+                  >
+                    Get {lp.name.replace("Creator ", "")}
+                  </Link>
                 </div>
               ))}
             </div>
+          )}
+        </section>
+
+        {/* FAQs */}
+        <section className="mx-auto mt-16 max-w-[960px]">
+          <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">
+            Pricing FAQ
+          </h2>
+          <div className="mt-8 space-y-3">
+            {PRICING_FAQS.map((item, idx) => (
+              <div key={item.q} className="rounded-2xl border border-white/10 bg-[#0A0B0A]">
+                <button
+                  type="button"
+                  onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 text-left"
+                >
+                  <span className="text-sm font-bold text-[#F5F5F0]">{item.q}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[#D7FF00] transition-transform ${openFaq === idx ? "rotate-180" : ""}`}
+                  />
+                </button>
+                {openFaq === idx && (
+                  <p className="border-t border-white/8 px-6 py-4 text-sm leading-relaxed text-[#F5F5F0]/65">
+                    {item.a}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
-        </div>
-
-        <div className="mt-8 text-center">
-          <button className="rounded-xl border border-white/15 px-7 py-3 text-xs font-black uppercase tracking-[.15em] text-white hover:bg-white/10">
-            Compare Features
-          </button>
-        </div>
-      </section>
-
-      <section className="relative z-10 mx-auto max-w-3xl px-5 py-12">
-        <h2 className="text-center text-3xl font-black tracking-tight md:text-4xl">Frequently Asked Questions</h2>
-
-        <div className="mt-8 space-y-3">
-          {faqs.map((question, index) => (
-            <div key={question} className="overflow-hidden rounded-xl border border-white/8 bg-white/[.035]">
-              <button
-                onClick={() => setOpenFaq(openFaq === index ? null : index)}
-                className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-black text-white"
-              >
-                {question}
-                <span className={`text-white/45 transition ${openFaq === index ? "rotate-180" : ""}`}>⌄</span>
-              </button>
-
-              {openFaq === index && (
-                <p className="px-5 pb-5 text-sm leading-6 text-white/45">
-                  NOVA plans are designed for AI video and image generation. Credits, Unlimited access and model availability may vary depending on the selected plan and model usage.
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-10 rounded-3xl border border-[#D7FF00]/20 bg-[linear-gradient(100deg,rgba(215,255,0,.10),rgba(255,255,255,.035))] p-7 text-center">
-          <p className="text-sm text-white/40">Are you ready?</p>
-          <h3 className="mt-2 text-2xl font-black">Ready to create without limits?</h3>
-          <Link href="/pricing" className="mt-5 inline-block rounded-xl bg-[#D7FF00] px-8 py-4 text-xs font-black uppercase tracking-[.16em] text-black no-underline hover:bg-[#c7ef00]">
-            Choose your plan
-          </Link>
-        </div>
-      </section>
-<footer className="relative z-10 mt-24 border-t border-white/10 bg-[#050505] px-5 py-16 md:px-8">
-        <div className="mx-auto max-w-[1500px]">
-          <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
-            <div>
-              <img
-                src="/nova/logo-nova.jpeg"
-                alt="NOVA"
-                className="mb-4 h-12 w-auto object-contain"
-              />
-              <p className="max-w-xs text-sm leading-7 text-white/40">
-                AI video studio for creators, brands, e-commerce teams and agencies.
-              </p>
-              <p className="mt-4 text-sm text-white/30">info@novvideos.online</p>
-            </div>
-
-            <div>
-              <p className="mb-4 text-xs font-black uppercase tracking-widest text-white/30">Product</p>
-              <Link href="/dashboard" className="mb-3 block text-sm text-white/35 transition hover:text-white">Studio</Link>
-              <Link href="/dashboard/models" className="mb-3 block text-sm text-white/35 transition hover:text-white">Models</Link>
-              <Link href="/pricing" className="mb-3 block text-sm text-white/35 transition hover:text-white">Pricing</Link>
-            </div>
-
-            <div>
-              <p className="mb-4 text-xs font-black uppercase tracking-widest text-white/30">Use cases</p>
-              <Link href="/product-ad-generator" className="mb-3 block text-sm text-white/35 transition hover:text-white">Product Ads</Link>
-              <Link href="/generate" className="mb-3 block text-sm text-white/35 transition hover:text-white">UGC Creatives</Link>
-              <Link href="/explore" className="mb-3 block text-sm text-white/35 transition hover:text-white">Social Videos</Link>
-            </div>
-
-            <div>
-              <p className="mb-4 text-xs font-black uppercase tracking-widest text-white/30">Company</p>
-              <Link href="/terms" className="mb-3 block text-sm text-white/35 transition hover:text-white">Terms</Link>
-              <Link href="/privacy" className="mb-3 block text-sm text-white/35 transition hover:text-white">Privacy</Link>
-              <Link href="/contact" className="mb-3 block text-sm text-white/35 transition hover:text-white">Contact</Link>
-            </div>
-          </div>
-
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-8">
-            <p className="text-xs text-white/20">© 2026 NOVA AI. All rights reserved.</p>
-            <div className="flex items-center gap-6">
-              <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="text-xs font-bold uppercase tracking-wider text-white/20 transition hover:text-white">Instagram</a>
-              <a href="https://x.com" target="_blank" rel="noopener noreferrer" className="text-xs font-bold uppercase tracking-wider text-white/20 transition hover:text-white">X / Twitter</a>
-              <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" className="text-xs font-bold uppercase tracking-wider text-white/20 transition hover:text-white">TikTok</a>
-            </div>
-          </div>
-        </div>
-      </footer>
-
+        </section>
+      </div>
     </main>
   );
 }
