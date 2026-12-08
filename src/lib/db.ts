@@ -65,6 +65,24 @@ export const PLAN_CONFIG: Record<string, {
   admin:      { credits: 999999, imageUnlimited: true,  imageMonthlyLimit: null },
 }
 
+/** Primary e-mail of a Clerk user ('' when Clerk is unreachable). */
+export async function clerkPrimaryEmail(clerkId: string): Promise<string> {
+  const key = process.env.CLERK_SECRET_KEY
+  if (!key || !clerkId.startsWith('user_')) return ''
+  try {
+    const res = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+      headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'nova-app/1.0' },
+      cache: 'no-store',
+    })
+    if (!res.ok) return ''
+    const u = (await res.json()) as { primary_email_address_id?: string; email_addresses?: { id: string; email_address: string }[] }
+    const list = u.email_addresses || []
+    return String((list.find((e) => e.id === u.primary_email_address_id) || list[0])?.email_address || '')
+  } catch {
+    return ''
+  }
+}
+
 export async function createUser(clerkId: string, email: string) {
   return queryD1(
     `INSERT OR IGNORE INTO users (id, email, clerk_id, plan, credits, image_gens_used, created_at)
@@ -197,10 +215,13 @@ export async function ensureUserGenerationAccount(userId: string) {
     }
   }
 
+  // Never insert an empty e-mail: users.email is UNIQUE, so a second '' row was silently
+  // ignored and new accounts never reached the database. Use the real Clerk e-mail.
+  const email = (await clerkPrimaryEmail(userId)) || `${userId}@pending.novvideos.online`
   await queryD1(
     `INSERT OR IGNORE INTO users (id, email, clerk_id, plan, credits, image_gens_used, created_at)
      VALUES (?, ?, ?, 'trial', 10, 0, datetime('now'))`,
-    [userId, '', userId]
+    [userId, email, userId]
   )
 
   return {

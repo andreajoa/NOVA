@@ -82,7 +82,31 @@ function subscriptionDetails(subscription, fallbackBilling = "monthly") {
   return { item, priceId, plan, billingInterval, periodStart, periodEnd };
 }
 
-async function findUserByStripe({ customerId = "", subscriptionId = "" }) {
+async function findUserByStripe({ customerId = "", subscriptionId = "", userId = "", email = "" }) {
+  const direct = await findUserByStripeIds({ customerId, subscriptionId });
+  if (direct) return direct;
+  // Fallbacks: subscriptions created before ids were stored (or whose activation failed)
+  // are still found by the Clerk id saved in the subscription metadata, then by e-mail.
+  if (userId) {
+    const byUser = d1Rows(await queryD1(
+      `SELECT id, clerk_id, plan, stripe_customer_id, stripe_subscription_id, billing_interval
+       FROM users WHERE clerk_id = ? OR id = ? LIMIT 1`,
+      [userId, userId]
+    ))[0];
+    if (byUser) return byUser;
+  }
+  if (email) {
+    const byEmail = d1Rows(await queryD1(
+      `SELECT id, clerk_id, plan, stripe_customer_id, stripe_subscription_id, billing_interval
+       FROM users WHERE lower(email) = lower(?) LIMIT 1`,
+      [email]
+    ))[0];
+    if (byEmail) return byEmail;
+  }
+  return null;
+}
+
+async function findUserByStripeIds({ customerId = "", subscriptionId = "" }) {
   if (subscriptionId) {
     const bySubscription = await queryD1(
       `SELECT id, clerk_id, plan, stripe_customer_id, stripe_subscription_id, billing_interval
@@ -192,7 +216,12 @@ export async function POST(request) {
       try {
         const subscription = await stripe.subscriptions.retrieve(subscriptionId);
         const details = subscriptionDetails(subscription);
-        const user = await findUserByStripe({ customerId, subscriptionId });
+        const user = await findUserByStripe({
+          customerId,
+          subscriptionId,
+          userId: String(subscription?.metadata?.userId || ""),
+          email: String(invoice.customer_email || ""),
+        });
 
         if (user) {
           const userId = String(user.clerk_id || user.id);
@@ -233,7 +262,7 @@ export async function POST(request) {
     const customerId = String(subscription.customer || "");
     const status = String(subscription.status || "");
     try {
-      const user = await findUserByStripe({ customerId, subscriptionId });
+      const user = await findUserByStripe({ customerId, subscriptionId, userId: String(subscription?.metadata?.userId || "") });
       if (user) {
         const userId = String(user.clerk_id || user.id);
         const details = subscriptionDetails(subscription);
@@ -261,7 +290,12 @@ export async function POST(request) {
     const invoice = event.data.object;
     const subscriptionId = invoiceSubscriptionId(invoice);
     const customerId = String(invoice.customer || "");
-    const user = await findUserByStripe({ customerId, subscriptionId });
+    const user = await findUserByStripe({
+      customerId,
+      subscriptionId,
+      userId: String(invoice?.parent?.subscription_details?.metadata?.userId || ""),
+      email: String(invoice.customer_email || ""),
+    });
     if (user) {
       const userId = String(user.clerk_id || user.id);
       await queryD1(
@@ -277,7 +311,7 @@ export async function POST(request) {
     const subscription = event.data.object;
     const subscriptionId = String(subscription.id || "");
     const customerId = String(subscription.customer || "");
-    const user = await findUserByStripe({ customerId, subscriptionId });
+    const user = await findUserByStripe({ customerId, subscriptionId, userId: String(subscription?.metadata?.userId || "") });
     if (user) {
       const userId = String(user.clerk_id || user.id);
       await queryD1(
