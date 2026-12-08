@@ -1,6 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
 
 const isPublicRoute = createRouteMatcher([
   "/",
@@ -38,25 +38,33 @@ const isPublicRoute = createRouteMatcher([
   "/music(.*)",
 ]);
 
-export default clerkMiddleware(async (auth, req: NextRequest) => {
-  const path = req.nextUrl.pathname;
-  if (
-    path.startsWith("/api/webhooks") ||
-    path === "/api/ad-engine/scan" ||
-    path === "/api/ad-engine/render/callback" ||
-    path === "/api/ad-engine/shopify/webhooks" ||
-    path.startsWith("/api/cron") ||
-    path === "/robots.txt" ||
-    path === "/sitemap.xml" ||
-    path === "/llms.txt" ||
-    path === "/llms-full.txt"
-  ) {
-    return NextResponse.next();
-  }
+const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
   if (!isPublicRoute(req)) {
     await auth.protect();
   }
 });
+
+/** Bypass Clerk completely on public webhooks, cron endpoints & machine-readable crawler files. */
+function shouldBypassClerk(pathname: string): boolean {
+  return (
+    pathname.startsWith("/api/webhooks") ||
+    pathname === "/api/ad-engine/scan" ||
+    pathname === "/api/ad-engine/render/callback" ||
+    pathname === "/api/ad-engine/shopify/webhooks" ||
+    pathname.startsWith("/api/cron") ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/llms.txt" ||
+    pathname === "/llms-full.txt"
+  );
+}
+
+export default function middleware(req: NextRequest, event: NextFetchEvent) {
+  if (shouldBypassClerk(req.nextUrl.pathname)) {
+    return NextResponse.next();
+  }
+  return runClerk(req, event);
+}
 
 export const config = {
   matcher: [
