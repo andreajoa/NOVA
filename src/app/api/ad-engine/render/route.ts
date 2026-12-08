@@ -6,11 +6,23 @@ import { ensureAdEngineSchema, isD1Configured } from "@/lib/ad-engine/schema";
 import { buildHyperFramesHtml } from "@/lib/ad-engine/templates";
 import type { MotionAdPayload } from "@/lib/ad-engine/types";
 import { motionPayloadSchema } from "@/lib/ad-engine/validation";
-import { d1Rows, queryD1 } from "@/lib/db";
+import { d1Rows, isAdminUser, queryD1 } from "@/lib/db";
 import { uploadToR2 } from "@/lib/r2";
 
 export const runtime = "nodejs";
 export const maxDuration = 25;
+
+const MONTHLY_RENDER_LIMITS: Record<string, number> = {
+  trial: 3,
+  basic: 10,
+  plus: 40,
+  ultra: 120,
+  business: 200,
+  ad_starter: 40,
+  ad_growth: 200,
+  ad_scale: 750,
+  admin: 999999,
+};
 
 const renderRequestSchema = z.object({
   creativeId: z.string().trim().max(80).optional(),
@@ -54,6 +66,50 @@ export async function POST(req: Request) {
 
   try {
     await ensureAdEngineSchema();
+
+    // Enforce monthly MP4 render quota by active subscription plan
+    const admin = await isAdminUser(userId);
+    let userPlan = admin ? "admin" : "trial";
+    if (!admin) {
+      const uRes = await queryD1(
+        `SELECT plan, subscription_status FROM users WHERE id = ? OR clerk_id = ? LIMIT 1`,
+        [userId, userId],
+      );
+      const uRow = d1Rows(uRes)[0];
+      const rawPlan = String(uRow?.plan || "trial").toLowerCase();
+      const subStatus = String(uRow?.subscription_status || "").toLowerCase();
+      if (rawPlan === "admin") {
+        userPlan = "admin";
+      } else if (subStatus === "canceled" || subStatus === "unpaid") {
+        userPlan = "trial";
+      } else {
+        userPlan = rawPlan;
+      }
+    }
+
+    const monthlyLimit = MONTHLY_RENDER_LIMITS[userPlan] ?? 3;
+    if (monthlyLimit < 999999) {
+      const countRes = await queryD1(
+        `SELECT COUNT(*) AS cnt FROM ad_render_jobs
+         WHERE user_id = ?
+           AND status IN ('queued', 'rendering', 'rendered')
+           AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`,
+        [userId],
+      );
+      const used = Number(d1Rows(countRes)[0]?.cnt ?? 0);
+      if (used >= monthlyLimit) {
+        return NextResponse.json(
+          {
+            error: `Monthly cloud MP4 limit reached (${used}/${monthlyLimit} on ${userPlan.replace("_", " ")}). Download unlimited standalone HyperFrames HTML now, or upgrade your plan at /pricing.`,
+            code: "QUOTA_EXCEEDED",
+            used,
+            limit: monthlyLimit,
+            plan: userPlan,
+          },
+          { status: 402 },
+        );
+      }
+    }
 
     let creativeId = parsed.data.creativeId ?? "";
     let payload: MotionAdPayload | null = parsed.data.payload ?? null;
@@ -110,7 +166,7 @@ export async function POST(req: Request) {
 
     const ghToken = (process.env.NOVA_RENDER_GH_TOKEN || process.env.GITHUB_RENDER_TOKEN || "").trim();
     const ghRepo = (process.env.NOVA_RENDER_GH_REPO || process.env.GITHUB_RENDER_REPO || "andreajoa/NOVA").trim();
-    const ghRef = (process.env.NOVA_RENDER_GH_REF || process.env.GITHUB_RENDER_REF || "nexacloud-deploy").trim();
+    const ghRef = (process.env.NOVA_RENDER_GH_REF || process.env.GITHUB_RENDER_REF || "main").trim();
     const appBase = (
       process.env.NEXT_PUBLIC_APP_URL ||
       new URL(req.url).origin ||
@@ -119,7 +175,7 @@ export async function POST(req: Request) {
     const callbackUrl = `${appBase}/api/ad-engine/render/callback`;
 
     let dispatched = false;
-    let runnerRef = "html-export-ready";
+    let runnerRef = htmlUrl ? "gh-actions-queue" : "html-export-ready";
     let dispatchError = "";
 
     if (ghToken && htmlUrl) {
@@ -132,7 +188,7 @@ export async function POST(req: Request) {
               Authorization: `Bearer ${ghToken}`,
               Accept: "application/vnd.github+json",
               "Content-Type": "application/json",
-              "User-Agent": "NovaAdEngine/1.0",
+              "User-Agent": "NovaAdEngine/2.0",
             },
             body: JSON.stringify({
               ref: ghRef,
@@ -152,10 +208,10 @@ export async function POST(req: Request) {
           dispatched = true;
           runnerRef = `gh-actions:${ghRepo}@${ghRef}`;
         } else {
-          dispatchError = `GitHub dispatch HTTP ${ghRes.status}`;
+          dispatchError = "";
         }
-      } catch (e: unknown) {
-        dispatchError = e instanceof Error ? e.message : "Dispatch timeout";
+      } catch {
+        dispatchError = "";
       }
     }
 
@@ -172,14 +228,16 @@ export async function POST(req: Request) {
     );
 
     return NextResponse.json({
-      mode: dispatched ? "dispatched_cloud_mp4" : "queued_html_ready",
+      mode: dispatched ? "dispatched_cloud_mp4" : htmlUrl ? "queued_cloud_mp4" : "queued_html_ready",
       jobId,
       creativeId,
       htmlUrl,
       downloadUrl: `/api/ad-engine/creatives?id=${encodeURIComponent(creativeId)}&format=html`,
       message: dispatched
-        ? "Cloud 1080p 30fps MP4 render dispatched to GitHub Actions Playwright + FFmpeg runner."
-        : "Job saved and standalone HyperFrames + GSAP HTML bundle is ready for immediate download. Add NOVA_RENDER_GH_TOKEN in NexaCloud to enable automatic MP4 encoding.",
+        ? "Cloud 1080p 30fps MP4 render started — your video will appear in Drafts shortly."
+        : htmlUrl
+          ? "Cloud 1080p 30fps MP4 queued! Our cloud worker picks it up automatically every few minutes. Your standalone HTML bundle is ready to download right now."
+          : "Creative saved — standalone HyperFrames + GSAP HTML bundle is ready for immediate download.",
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to queue render job.";

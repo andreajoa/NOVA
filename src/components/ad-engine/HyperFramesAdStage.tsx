@@ -501,6 +501,7 @@ export default function HyperFramesAdStage({
                     <img
                       src={payload.imageUrl}
                       alt={payload.productTitle}
+                      referrerPolicy="no-referrer"
                       onError={() => setFailedImgUrl(payload.imageUrl)}
                       className="h-full w-full rounded-xl object-cover"
                     />

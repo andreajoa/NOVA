@@ -167,12 +167,21 @@ export async function POST(req: Request) {
     const result = await scanStoreForMotionAds(url);
     return NextResponse.json(result);
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Could not scan the provided URL.";
-    const isClientError =
-      /blocked|invalid|valid public|only http|standard ports|credentials|too many redirects/i.test(msg);
-    if (preset && !isClientError) {
+    const rawMsg = err instanceof Error ? err.message : "Could not scan the provided URL.";
+    const isSecurityOrSyntax =
+      /private, local|loopback ip|internal ip|invalid url|valid public|only http|standard ports|credentials|too many redirects/i.test(
+        rawMsg,
+      );
+    const codeMatch = rawMsg.match(/^([A-Z_]+):\s*/);
+    const code = codeMatch?.[1] || (isSecurityOrSyntax ? "INVALID_URL" : "SCAN_FAILED");
+    const cleanMsg = rawMsg.replace(/^[A-Z_]+:\s*/, "");
+    if (preset && !isSecurityOrSyntax) {
       return NextResponse.json(buildPresetResult(preset));
     }
-    return NextResponse.json({ error: msg }, { status: isClientError ? 400 : 502 });
+    // Always return 400 or 422 JSON (never 502) so edge proxies preserve our readable error body.
+    return NextResponse.json(
+      { error: cleanMsg, code },
+      { status: isSecurityOrSyntax ? 400 : 422 },
+    );
   }
 }

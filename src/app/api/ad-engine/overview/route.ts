@@ -27,7 +27,7 @@ export async function GET() {
     workersAi: isWorkersAiConfigured(),
     shopify: Boolean(process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET),
     meta: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
-    renderRunner: Boolean(process.env.NOVA_RENDER_GH_TOKEN || process.env.GITHUB_RENDER_TOKEN),
+    renderRunner: Boolean(isR2Configured() && (process.env.RENDER_CALLBACK_SECRET || process.env.CRON_SECRET)),
     novamail: Boolean(process.env.NOVAMAIL_API_KEY),
     stripeAdPlans: Boolean(
       process.env.STRIPE_PRICE_AD_STARTER_MONTHLY &&

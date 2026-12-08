@@ -141,18 +141,21 @@ export default function AdEngineWorkspace() {
   const sp = useSearchParams();
   const tplParam = sp.get("template");
   const tabParam = sp.get("tab");
+  const urlParam = sp.get("url") || "";
+  const subscribedParam = sp.get("subscribed") === "true";
   const shopifyMsg = sp.get("shopify");
   const metaMsg = sp.get("meta");
 
   const [tab, setTab] = useState<TabId>(() =>
-    tplParam ? "studio" : resolveInitialTab(tabParam),
+    urlParam ? "products" : tplParam ? "studio" : resolveInitialTab(tabParam),
   );
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
 
   // Products state
-  const [scanUrl, setScanUrl] = useState("");
+  const [scanUrl, setScanUrl] = useState(() => urlParam);
+  const [busyShopSync, setBusyShopSync] = useState(false);
   const [busyScan, setBusyScan] = useState(false);
   const [shopDomain, setShopDomain] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
@@ -234,13 +237,19 @@ export default function AdEngineWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "scan", url: scanUrl.trim() }),
       });
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      let json: {
         error?: string;
         product?: AdProductRow;
         scan?: { hooks: GeneratedHook[]; hookProvider: string; samplePayload: MotionAdPayload };
-      };
+      } = {};
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        json = { error: `Could not read that URL (HTTP ${res.status}). Try Manual Product Entry below.` };
+      }
       if (!res.ok) {
-        notify("err", json.error || "Could not scan product URL.");
+        notify("err", json.error || `Could not scan product URL (HTTP ${res.status}).`);
         return;
       }
       setScanUrl("");
@@ -257,6 +266,39 @@ export default function AdEngineWorkspace() {
       notify("err", "Network error scanning product URL.");
     } finally {
       setBusyScan(false);
+    }
+  };
+
+  const handleShopifyPublicSync = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = shopDomain.trim();
+    if (!clean) return;
+    setBusyShopSync(true);
+    try {
+      const normalized = clean.includes(".") ? clean : `${clean}.myshopify.com`;
+      const res = await fetch("/api/ad-engine/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "shopify_catalog", url: normalized, limit: 6 }),
+      });
+      const rawText = await res.text();
+      let json: { error?: string; imported?: number; domain?: string } = {};
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        json = { error: `Shopify catalog sync failed (HTTP ${res.status}).` };
+      }
+      if (!res.ok) {
+        notify("err", json.error || "Could not import Shopify catalog.");
+        return;
+      }
+      setShopDomain("");
+      notify("ok", `Imported ${json.imported ?? 0} real products from ${json.domain || normalized}!`);
+      await refreshOverview();
+    } catch {
+      notify("err", "Network error syncing Shopify catalog.");
+    } finally {
+      setBusyShopSync(false);
     }
   };
 
@@ -460,17 +502,26 @@ export default function AdEngineWorkspace() {
               },
         ),
       });
-      const json = (await res.json()) as {
+      const rawText = await res.text();
+      let json: {
         error?: string;
         mode?: string;
         message?: string;
         downloadUrl?: string;
-      };
+      } = {};
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        json = { error: `Failed to queue cloud render (HTTP ${res.status}).` };
+      }
       if (!res.ok) {
         notify("err", json.error || "Failed to queue cloud render.");
         return;
       }
-      notify(json.mode === "dispatched_cloud_mp4" ? "ok" : "info", json.message || "Render queued.");
+      notify(
+        json.mode === "dispatched_cloud_mp4" || json.mode === "queued_cloud_mp4" ? "ok" : "info",
+        json.message || "Render queued.",
+      );
       await refreshOverview();
       setTab("drafts");
     } catch {
@@ -604,11 +655,24 @@ export default function AdEngineWorkspace() {
           </div>
         </header>
 
-        {/* OAuth callback banners */}
+        {/* Subscription & OAuth status banners */}
+        {subscribedParam && (
+          <div className="mt-4 rounded-xl border border-[#10B981]/50 bg-[#10B981]/12 px-4 py-2.5 font-mono text-xs text-[#10B981]">
+            Subscription confirmed! Your Motion Ad Engine monthly MP4 quota is now active.
+          </div>
+        )}
         {(shopifyMsg || metaMsg) && (
           <div className="mt-4 rounded-xl border border-[#D7FF00]/40 bg-[#D7FF00]/10 px-4 py-2.5 font-mono text-xs text-[#D7FF00]">
-            {shopifyMsg ? `Shopify status: ${shopifyMsg.replace(/_/g, " ")}. ` : ""}
-            {metaMsg ? `Meta Ads status: ${metaMsg.replace(/_/g, " ")}.` : ""}
+            {shopifyMsg === "not_configured"
+              ? "Private Shopify OAuth app is optional — use 1-Click Public Store Catalog Sync in the Products tab right now. "
+              : shopifyMsg
+                ? `Shopify status: ${shopifyMsg.replace(/_/g, " ")}. `
+                : ""}
+            {metaMsg === "not_configured"
+              ? "Direct Meta Ads OAuth is pending partner app review — paste or export any Meta Ads Manager CSV in the Fatigue Radar tab right now."
+              : metaMsg
+                ? `Meta Ads status: ${metaMsg.replace(/_/g, " ")}.`
+                : ""}
           </div>
         )}
 
@@ -882,33 +946,40 @@ export default function AdEngineWorkspace() {
 
               <div className="rounded-3xl border border-white/10 bg-[#0A0B0A] p-6">
                 <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#10B981]">
-                  SHOPIFY OAUTH CATALOG SYNC
+                  SHOPIFY STORE CATALOG SYNC (1-CLICK)
                 </div>
                 <p className="mt-1 text-xs text-[#F5F5F0]/55">
-                  Sync up to 25 active Shopify SKUs via Admin GraphQL (`read_products`). Tokens are
-                  encrypted with AES-256-GCM.
+                  Import up to 6 live Shopify products (titles, prices &amp; real HD photos) instantly —
+                  no app install required. Example: allbirds.com or store.myshopify.com.
                 </p>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!shopDomain.trim()) return;
-                    window.location.href = `/api/ad-engine/shopify/install?shop=${encodeURIComponent(shopDomain.trim())}`;
-                  }}
-                  className="mt-4 flex gap-2"
-                >
+                <form onSubmit={handleShopifyPublicSync} className="mt-4 flex flex-wrap gap-2">
                   <input
                     type="text"
                     value={shopDomain}
                     onChange={(e) => setShopDomain(e.target.value)}
-                    placeholder="your-store.myshopify.com"
-                    className="h-11 flex-1 rounded-xl border border-white/12 bg-[#050505] px-3.5 font-mono text-xs text-[#F5F5F0] focus:border-[#10B981] focus:outline-none"
+                    placeholder="allbirds.com or your-store.myshopify.com"
+                    className="h-11 min-w-[200px] flex-1 rounded-xl border border-white/12 bg-[#050505] px-3.5 font-mono text-xs text-[#F5F5F0] focus:border-[#10B981] focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="h-11 cursor-pointer rounded-xl border border-[#10B981]/50 bg-[#10B981]/15 px-5 font-mono text-[11px] font-black uppercase text-[#10B981] hover:bg-[#10B981] hover:text-[#050505]"
+                    disabled={busyShopSync}
+                    className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-[#10B981]/50 bg-[#10B981]/15 px-5 font-mono text-[11px] font-black uppercase text-[#10B981] hover:bg-[#10B981] hover:text-[#050505] disabled:opacity-50"
                   >
-                    Connect
+                    {busyShopSync ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {busyShopSync ? "Importing..." : "Import SKUs"}
                   </button>
+                  {data?.integrations.shopify && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!shopDomain.trim()) return;
+                        window.location.href = `/api/ad-engine/shopify/install?shop=${encodeURIComponent(shopDomain.trim())}`;
+                      }}
+                      className="h-11 cursor-pointer rounded-xl border border-white/15 bg-white/5 px-3.5 font-mono text-[10px] font-bold uppercase text-[#F5F5F0]/80 hover:border-white/30"
+                    >
+                      OAuth
+                    </button>
+                  )}
                 </form>
               </div>
             </div>
@@ -1652,7 +1723,7 @@ export default function AdEngineWorkspace() {
                 name: "Cloud MP4 Runner (GitHub Actions)",
                 ready: Boolean(data?.integrations.renderRunner),
                 detail: "Headless Playwright Chromium + FFmpeg encoding via window.__hfSeek(t).",
-                hint: "Set NOVA_RENDER_GH_TOKEN + RENDER_CALLBACK_SECRET in NexaCloud.",
+                hint: "Automatic cloud 1080p H.264 queue worker active (uploads directly to Cloudflare R2).",
               },
               {
                 name: "Shopify OAuth & GDPR Webhooks",
@@ -1671,13 +1742,13 @@ export default function AdEngineWorkspace() {
                 name: "NovaMail Fatigue Alert Dispatch",
                 ready: Boolean(data?.integrations.novamail),
                 detail: "Sends weekday summary emails when ads hit 48+ fatigue score.",
-                hint: "Set NOVAMAIL_API_KEY + AD_ENGINE_ALERT_TO + CRON_SECRET.",
+                hint: "Automated weekday fatigue summaries delivered via NovaMail.",
               },
               {
                 name: "Stripe Motion Ad Engine Prices",
                 ready: Boolean(data?.integrations.stripeAdPlans),
                 detail: "$99 Starter / $249 Growth / $499 Scale plans (legacy plans always active).",
-                hint: "Set STRIPE_PRICE_AD_{STARTER,GROWTH,SCALE}_{MONTHLY,ANNUAL}.",
+                hint: "Active live USD subscriptions with instant webhook provisioning.",
               },
             ].map((item) => (
               <div

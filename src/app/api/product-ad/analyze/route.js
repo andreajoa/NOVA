@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { normalizeAndValidatePublicUrl, safeFetchPublicHtml, safeFetchPublicJson } from "@/lib/ad-engine/ssrf";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -179,48 +180,52 @@ export async function POST(request) {
 
     let target;
     try {
-      target = new URL(url);
-    } catch {
-      return NextResponse.json({ success: false, error: "Invalid URL." }, { status: 400 });
+      target = normalizeAndValidatePublicUrl(String(url));
+    } catch (e) {
+      return NextResponse.json({ success: false, error: e?.message || "Invalid URL." }, { status: 400 });
     }
 
-    if (!["http:", "https:"].includes(target.protocol)) {
-      return NextResponse.json({ success: false, error: "Only http/https URLs are allowed." }, { status: 400 });
+    const handleMatch = target.pathname.match(/\/products\/([^/?#]+?)(?:\.json)?\/?$/i);
+    let shopifyJson = null;
+    if (handleMatch?.[1]) {
+      const sj = await safeFetchPublicJson(
+        `${target.protocol}//${target.host}/products/${encodeURIComponent(handleMatch[1])}.json`,
+        { timeoutMs: 6500 },
+      ).catch(() => null);
+      shopifyJson = sj?.data?.product || null;
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 25000);
+    let fetched = null;
+    try {
+      fetched = await safeFetchPublicHtml(target.toString(), { timeoutMs: 12000, maxBytes: 1_600_000 });
+    } catch (e) {
+      if (!shopifyJson) {
+        const clean = String(e?.message || "Could not read product page.").replace(/^[A-Z_]+:\s*/, "");
+        return NextResponse.json({ success: false, error: clean }, { status: 422 });
+      }
+    }
 
-    const response = await fetch(target.toString(), {
-      signal: controller.signal,
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; NOVAProductAdBot/1.0; +https://www.novvideos.online)",
-        "Accept":
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      },
-      cache: "no-store",
-    }).finally(() => clearTimeout(timeout));
-
-    if (!response.ok) {
+    if (fetched && (fetched.status >= 400) && !shopifyJson) {
       return NextResponse.json(
         {
           success: false,
-          error: `Could not read product page. HTTP ${response.status}`,
+          error: fetched.status === 403 || fetched.status === 429
+            ? `${target.hostname} blocks automated page readers (HTTP ${fetched.status}). Try another product URL or enter product details manually.`
+            : `Could not read product page (HTTP ${fetched.status}).`,
         },
-        { status: 502 }
+        { status: 422 }
       );
     }
 
-    const html = await response.text();
-    const limitedHtml = html.slice(0, 1_500_000);
+    const limitedHtml = (fetched?.html || "").slice(0, 1_600_000);
 
     const jsonLd = extractJsonLd(limitedHtml);
     const productData = findProductData(jsonLd);
     const storeName = extractStoreName(target.toString(), limitedHtml);
-    const title = productData.productName || extractTitle(limitedHtml);
-    const description = productData.productDescription || extractDescription(limitedHtml);
-    const images = extractImages(limitedHtml, target.toString(), productData.image);
+    const title = (shopifyJson?.title ? cleanText(shopifyJson.title) : "") || productData.productName || extractTitle(limitedHtml);
+    const description = (shopifyJson?.body_html ? cleanText(shopifyJson.body_html) : "") || productData.productDescription || extractDescription(limitedHtml);
+    const shopImgs = Array.isArray(shopifyJson?.images) ? shopifyJson.images.map((i) => i?.src || i).filter(Boolean) : [];
+    const images = [...new Set([...shopImgs, ...extractImages(limitedHtml, target.toString(), productData.image)])].slice(0, 12);
     const colors = extractColors(limitedHtml);
     const copy = extractPageCopy(limitedHtml);
 

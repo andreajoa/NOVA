@@ -45,9 +45,15 @@ export default function AdAuditClient() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(preset && !clean ? { preset } : { url: clean, preset }),
         });
-        const data = (await res.json()) as StoreAdScanResult & { error?: string };
+        const rawText = await res.text();
+        let data = {} as StoreAdScanResult & { error?: string };
+        try {
+          data = JSON.parse(rawText) as StoreAdScanResult & { error?: string };
+        } catch {
+          data = { error: `Could not read that URL (HTTP ${res.status}). Check the link or use Manual Product Entry in Workspace.` } as StoreAdScanResult & { error?: string };
+        }
         if (!res.ok) {
-          setError(data.error || "Could not scan that URL.");
+          setError(data.error || `Could not scan that URL (HTTP ${res.status}).`);
           return;
         }
         setResult(data);
@@ -318,7 +324,7 @@ export default function AdAuditClient() {
                 </p>
               </div>
               <Link
-                href="/dashboard/ad-engine"
+                href={result?.url ? `/dashboard/ad-engine?tab=products&url=${encodeURIComponent(result.url)}` : "/dashboard/ad-engine"}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#D7FF00] px-5 py-3 text-xs font-black uppercase tracking-[0.14em] text-[#050505] no-underline hover:bg-[#c7ef00]"
               >
                 Open Workspace <ArrowRight className="h-4 w-4" />

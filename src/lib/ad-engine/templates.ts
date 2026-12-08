@@ -204,7 +204,7 @@ export function buildHyperFramesHtml(payload: MotionAdPayload): string {
   ).slice(0, 3);
 
   const imgBlock = imgUrl
-    ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(payload.productTitle)}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:26px;" />`
+    ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(payload.productTitle)}" referrerpolicy="no-referrer" onerror="this.style.display='none'" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:26px;" />`
     : `<div style="width:100%;height:100%;border-radius:26px;background:radial-gradient(circle at 30% 20%,${accent}33,transparent 60%),${cardBg};border:2px solid ${accent}55;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:48px;text-align:center;">
          <div style="font-family:'JetBrains Mono',monospace;font-size:22px;letter-spacing:0.2em;color:${accent};text-transform:uppercase;">${escapeHtml(payload.domain)}</div>
          <div style="font-size:52px;font-weight:800;line-height:1.06;color:${ink};margin-top:20px;">${escapeHtml(payload.productTitle)}</div>

@@ -58,8 +58,11 @@ export const PLAN_CONFIG: Record<string, {
   basic:    { credits: 70,     imageUnlimited: false, imageMonthlyLimit: null },
   plus:     { credits: 500,    imageUnlimited: false, imageMonthlyLimit: null },
   ultra:    { credits: 3000,   imageUnlimited: true,  imageMonthlyLimit: null },
-  business: { credits: 3000,   imageUnlimited: true,  imageMonthlyLimit: null },
-  admin:    { credits: 999999, imageUnlimited: true,  imageMonthlyLimit: null },
+  business:   { credits: 3000,   imageUnlimited: true,  imageMonthlyLimit: null },
+  ad_starter: { credits: 500,    imageUnlimited: false, imageMonthlyLimit: null },
+  ad_growth:  { credits: 3000,   imageUnlimited: true,  imageMonthlyLimit: null },
+  ad_scale:   { credits: 6000,   imageUnlimited: true,  imageMonthlyLimit: null },
+  admin:      { credits: 999999, imageUnlimited: true,  imageMonthlyLimit: null },
 }
 
 export async function createUser(clerkId: string, email: string) {
