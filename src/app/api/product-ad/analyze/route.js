@@ -87,7 +87,7 @@ function findProductData(jsonLd = []) {
       const type = item?.["@type"];
       return Array.isArray(type)
         ? type.some((t) => String(t).toLowerCase() === "product")
-        : String(type || "").toLowerCase() === "product";
+        : ["product", "productgroup"].includes(String(type || "").toLowerCase());
     }) || null;
 
   if (!product) return {};
@@ -229,15 +229,22 @@ export async function POST(request) {
     const colors = extractColors(limitedHtml);
     const copy = extractPageCopy(limitedHtml);
 
+    const metaPrice = pickMeta(limitedHtml, ["product:price:amount", "og:price:amount"]);
+    const metaCurrency = pickMeta(limitedHtml, ["product:price:currency", "og:price:currency"]);
+    const shopPrice = shopifyJson?.variants?.[0]?.price ? String(shopifyJson.variants[0].price) : "";
+    const resolvedPrice = shopPrice || productData.price || metaPrice || "";
+    const resolvedCurrency = productData.currency || metaCurrency || (resolvedPrice ? "USD" : "");
+    const resolvedBrand = (shopifyJson?.vendor ? cleanText(shopifyJson.vendor) : "") || productData.brand || storeName;
+
     const result = {
       success: true,
       url: target.toString(),
       storeName,
       productName: title || "Product",
       description,
-      price: productData.price,
-      currency: productData.currency,
-      brand: productData.brand,
+      price: resolvedPrice,
+      currency: resolvedCurrency,
+      brand: resolvedBrand,
       colors,
       images,
       mainImage: images[0] || "",

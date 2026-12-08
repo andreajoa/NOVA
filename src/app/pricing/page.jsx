@@ -21,9 +21,9 @@ const MATRIX_ROWS = [
   { label: "Aspect ratios (9:16, 4:5, 1:1)", starter: "All 3", growth: "All 3", scale: "All 3" },
   { label: "Connected stores / ad accounts", starter: "1", growth: "5", scale: "Unlimited" },
   { label: "Meta Llama 3.3 hook packs / mo", starter: "50", growth: "250", scale: "Unlimited" },
-  { label: "Shopify OAuth GraphQL catalog sync", starter: "URL scan", growth: "Live sync", scale: "Live sync" },
-  { label: "Meta Ads Fatigue Radar", starter: "Weekly CSV", growth: "Daily + alerts", scale: "Daily + API" },
-  { label: "Meta draft upload (hard-locked PAUSED)", starter: "Manual", growth: "1-click push", scale: "Batch push" },
+  { label: "Shopify catalog sync (photos & prices)", starter: "URL scan", growth: "1-click sync", scale: "1-click sync" },
+  { label: "Meta Ads Fatigue Radar", starter: "CSV import", growth: "CSV + alerts (API beta)", scale: "CSV + alerts (API beta)" },
+  { label: "Meta draft push (hard-locked PAUSED)", starter: "MP4 export", growth: "MP4 now · OAuth in review", scale: "MP4 now · OAuth in review" },
   { label: "White-label / zero watermark", starter: "Yes", growth: "Yes", scale: "Yes" },
 ];
 
