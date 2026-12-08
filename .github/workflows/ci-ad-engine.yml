@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_APP_URL: "https://www.novvideos.online"
@@ -63,7 +63,7 @@ jobs:
         run: npm run build
 
       - name: Cloud HTTP, SSRF & Auth Smoke Suite
-        timeout-minutes: 3
+        timeout-minutes: 2
         run: |
           node - <<'EOF'
           const { spawn } = require("node:child_process");
@@ -78,18 +78,21 @@ jobs:
             try { srv.kill("SIGKILL"); } catch {}
           };
           const base = "http://127.0.0.1:3100";
-          const req = async (path, init = {}) => {
-            const r = await fetch(base + path, { ...init, redirect: "manual", signal: AbortSignal.timeout(12000) });
+          const req = async (path, init = {}, ms = 6000) => {
+            const r = await fetch(base + path, { ...init, redirect: "manual", signal: AbortSignal.timeout(ms) });
             const text = await r.text();
             return { status: r.status, text };
           };
           (async () => {
             let up = false;
-            for (let i = 0; i < 30; i += 1) {
+            for (let i = 0; i < 20; i += 1) {
               try {
-                const r = await req("/robots.txt");
+                const r = await req("/robots.txt", {}, 2000);
+                console.log(`probe #${i + 1}: HTTP ${r.status}`);
                 if (r.status === 200) { up = true; break; }
-              } catch {}
+              } catch (e) {
+                console.log(`probe #${i + 1}: ${e.name}: ${e.message}`);
+              }
               await new Promise((r) => setTimeout(r, 1000));
             }
             if (!up) throw new Error("Next server failed to start:\n" + fs.readFileSync("/tmp/next-smoke.log", "utf8"));
@@ -117,7 +120,7 @@ jobs:
             ];
             let homeHtml = "";
             for (const route of getRoutes) {
-              const r = await req(route);
+              const r = await req(route, {}, 8000);
               console.log(`GET ${route} -> HTTP ${r.status} (${r.text.length}B)`);
               if (r.status !== 200) throw new Error(`Expected 200 on ${route}, got ${r.status}`);
               if (route === "/") homeHtml = r.text;
@@ -135,7 +138,7 @@ jobs:
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ preset: "novaemail.online" }),
-            });
+            }, 8000);
             console.log(`POST /api/ad-engine/scan (preset) -> HTTP ${preset.status}`);
             if (preset.status !== 200 || !preset.text.includes('"readinessScore":92')) {
               throw new Error(`Preset scan failed: ${preset.status} ${preset.text.slice(0, 200)}`);
@@ -145,7 +148,7 @@ jobs:
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ url: "https://novaemail.online" }),
-            });
+            }, 15000);
             console.log(`POST /api/ad-engine/scan (live novaemail.online) -> HTTP ${live.status}`);
             if (live.status !== 200) {
               throw new Error(`Live scan failed: ${live.status} ${live.text.slice(0, 200)}`);
@@ -163,12 +166,12 @@ jobs:
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ url: bad }),
-              });
+              }, 5000);
               console.log(`SSRF ${bad} -> HTTP ${br.status}`);
               if (br.status !== 400) throw new Error(`Expected 400 for SSRF ${bad}, got ${br.status}`);
             }
 
-            const cronUnauth = await req("/api/cron/ad-fatigue", { method: "POST" });
+            const cronUnauth = await req("/api/cron/ad-fatigue", { method: "POST" }, 5000);
             console.log(`POST /api/cron/ad-fatigue (unauth) -> HTTP ${cronUnauth.status}`);
             if (cronUnauth.status !== 401) throw new Error(`Expected 401 for unauth cron, got ${cronUnauth.status}`);
 
@@ -176,7 +179,7 @@ jobs:
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ jobId: "j_1234", creativeId: "c_1234", status: "rendered" }),
-            });
+            }, 5000);
             console.log(`POST /api/ad-engine/render/callback (unsigned) -> HTTP ${cbUnsigned.status}`);
             if (cbUnsigned.status !== 401) throw new Error(`Expected 401 for unsigned callback, got ${cbUnsigned.status}`);
 

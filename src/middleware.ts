@@ -42,9 +42,14 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
   const path = req.nextUrl.pathname;
   if (
     path.startsWith("/api/webhooks") ||
+    path === "/api/ad-engine/scan" ||
     path === "/api/ad-engine/render/callback" ||
     path === "/api/ad-engine/shopify/webhooks" ||
-    path.startsWith("/api/cron")
+    path.startsWith("/api/cron") ||
+    path === "/robots.txt" ||
+    path === "/sitemap.xml" ||
+    path === "/llms.txt" ||
+    path === "/llms-full.txt"
   ) {
     return NextResponse.next();
   }
