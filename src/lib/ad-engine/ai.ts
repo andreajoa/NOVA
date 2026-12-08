@@ -107,11 +107,26 @@ function parseHooksJson(rawText: string, fallback: GeneratedHook[]): GeneratedHo
       const recommendedTemplate: TemplateId = isValidTemplateId(rawTpl)
         ? rawTpl
         : fallback[i]?.recommendedTemplate ?? "kinetic-hook";
-      if (headline.length >= 6 && subheadline.length >= 10) {
-        out.push({ angle, funnel, headline, subheadline, cta: cta || "Learn More", recommendedTemplate, rationale });
+      const wordCount = headline.split(/\s+/).filter(Boolean).length;
+      if (wordCount >= 2 && headline.length >= 10 && subheadline.length >= 14) {
+        out.push({ angle, funnel, headline, subheadline, cta: cta || "Shop Now", recommendedTemplate, rationale });
       }
     }
-    return out.length >= 3 ? out : null;
+    if (out.length < 2) return null;
+    // Always pad to 5 full hooks using unused deterministic angles so the UI never drops below 5
+    const usedTemplates = new Set(out.map((item) => item.recommendedTemplate));
+    for (const fb of fallback) {
+      if (out.length >= 5) break;
+      if (!usedTemplates.has(fb.recommendedTemplate)) {
+        out.push(fb);
+        usedTemplates.add(fb.recommendedTemplate);
+      }
+    }
+    for (const fb of fallback) {
+      if (out.length >= 5) break;
+      if (!out.some((x) => x.headline === fb.headline)) out.push(fb);
+    }
+    return out.slice(0, 5);
   } catch {
     return null;
   }
@@ -131,8 +146,10 @@ export async function generateMotionAdHooks(input: {
 
   const systemPrompt =
     "You are an elite US Meta Ads direct-response creative director writing sharp kinetic motion-graphics ad copy (HyperFrames + GSAP). " +
-    "Never invent fake star ratings, fake testimonials, or unverified claims. Keep headlines under 42 characters so they fit huge 100px typography cleanly. " +
-    "Return ONLY valid JSON: {\"hooks\":[{\"angle\":\"...\",\"funnel\":\"TOF|MOF|BOF\",\"headline\":\"...\",\"subheadline\":\"...\",\"cta\":\"2-3 words\",\"recommendedTemplate\":\"kinetic-hook|price-drop-flash|verified-proof|before-after-split|product-orbit-3d|metric-ticker|editorial-manychat|urgency-launch\",\"rationale\":\"1 short sentence\"}]} with exactly 5 hooks.";
+    "Never invent fake star ratings, fake testimonials, or unverified claims. " +
+    "EVERY headline MUST be a punchy 3 to 6 word phrase (16 to 44 characters) naming a real product trait, outcome, or offer — NEVER a single-word label like 'Elegance' or 'Crafted'. " +
+    "Each subheadline must be 45 to 115 characters grounded in the provided product details. " +
+    "Return ONLY valid JSON: {\"hooks\":[{\"angle\":\"...\",\"funnel\":\"TOF|MOF|BOF\",\"headline\":\"3-6 word scroll-stop hook\",\"subheadline\":\"...\",\"cta\":\"2-3 words\",\"recommendedTemplate\":\"kinetic-hook|price-drop-flash|verified-proof|before-after-split|product-orbit-3d|metric-ticker|editorial-manychat|urgency-launch\",\"rationale\":\"1 short sentence\"}]} with exactly 5 distinct hooks.";
 
   const userPayload = JSON.stringify({
     brand: input.brandName,
@@ -156,7 +173,7 @@ export async function generateMotionAdHooks(input: {
             { role: "system", content: systemPrompt },
             { role: "user", content: userPayload },
           ],
-          max_tokens: 680,
+          max_tokens: 900,
           temperature: 0.45,
         }),
         signal: AbortSignal.timeout(11_000),

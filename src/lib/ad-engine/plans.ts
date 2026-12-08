@@ -60,10 +60,10 @@ export const AD_ENGINE_PLANS: AdEnginePlan[] = [
     fallbackLegacyPlan: "ultra",
     features: [
       "200 cloud MP4 renders / month on Cloudflare R2",
-      "Live Shopify OAuth catalog sync (photos, prices, SKUs)",
-      "Meta Marketing API sync (CTR, CPA, ROAS, frequency)",
+      "1-click Shopify catalog sync (photos, prices, SKUs)",
+      "Meta Ads CSV fatigue sync (OAuth API in app review)",
       "Daily fatigue radar + NovaMail email alerts",
-      "1-click upload to Meta Ads strictly as PAUSED drafts",
+      "PAUSED-ready MP4 packs (1-click Meta OAuth in review)",
       "250 AI hook & angle packs / mo (Meta Llama 3.3)",
       "Includes NOVA Legacy AI Image Studio (FLUX.2)",
     ],
@@ -86,7 +86,7 @@ export const AD_ENGINE_PLANS: AdEnginePlan[] = [
     features: [
       "750 cloud MP4 renders / month + priority queue",
       "Unlimited Shopify stores & Meta ad accounts",
-      "Batch PAUSED draft uploads across client accounts",
+      "Batch PAUSED-ready MP4 packs across client accounts",
       "White-label HTML/MP4 exports with zero watermarks",
       "Claude MCP + REST API access for agent workflows",
       "Zero-egress R2 CDN links for client approvals",
