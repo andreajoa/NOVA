@@ -8,78 +8,92 @@ import CreditBalancePill from "@/components/CreditBalancePill";
 
 const MENU_GROUPS = [
   {
-    key: "criar",
-    label: "Create",
-    description: "Choose the type of content you want to generate",
+    key: "platform",
+    label: "Platform",
+    description: "Autonomous HyperFrames + GSAP motion-graphics ad engine for Shopify & Meta Ads",
+    columns: [
+      {
+        title: "Motion Ad Engine",
+        items: [
+          { label: "Free URL Ad Audit", href: "/ad-audit", path: "/ad-audit", accent: true },
+          { label: "Motion Studio Workspace", href: "/dashboard/ad-engine", path: "/dashboard/ad-engine" },
+          { label: "8 GSAP Templates", href: "/#templates", path: "/#templates" },
+          { label: "Pricing ($99–$499)", href: "/pricing", path: "/pricing" },
+        ],
+      },
+      {
+        title: "Developer & AI",
+        items: [
+          { label: "Claude MCP Connect", href: "/claude", path: "/claude" },
+          { label: "API Keys & Credits", href: "/dashboard/settings/api-keys", path: "/dashboard/settings/api-keys" },
+          { label: "llms.txt Docs", href: "/llms.txt", path: "/llms.txt" },
+          { label: "llms-full.txt Spec", href: "/llms-full.txt", path: "/llms-full.txt" },
+        ],
+      },
+    ],
+  },
+  {
+    key: "solutions",
+    label: "Solutions",
+    description: "Purpose-built workflows for DTC stores, agencies, and high-velocity growth teams",
+    columns: [
+      {
+        title: "By Use Case",
+        items: [
+          { label: "Shopify Brands", href: "/solutions/shopify-brands", path: "/solutions/shopify-brands" },
+          { label: "Meta Fatigue Radar", href: "/solutions/meta-ads-fatigue", path: "/solutions/meta-ads-fatigue" },
+          { label: "DTC Agencies", href: "/solutions/dtc-agencies", path: "/solutions/dtc-agencies" },
+          { label: "SaaS Launch Motion", href: "/solutions/saas-launch-motion", path: "/solutions/saas-launch-motion" },
+        ],
+      },
+      {
+        title: "Playbooks",
+        items: [
+          { label: "Detect Meta Ads Fatigue", href: "/guides/detect-meta-ads-fatigue", path: "/guides/detect-meta-ads-fatigue" },
+          { label: "Motion vs AI Avatars", href: "/guides/hyperframes-motion-ads-vs-ai-avatars", path: "/guides/hyperframes-motion-ads-vs-ai-avatars" },
+          { label: "9:16 Hook Formulas", href: "/guides/high-converting-9x16-hook-formulas", path: "/guides/high-converting-9x16-hook-formulas" },
+          { label: "PAUSED Draft Workflow", href: "/guides/paused-draft-creative-testing-workflow", path: "/guides/paused-draft-creative-testing-workflow" },
+        ],
+      },
+    ],
+  },
+  {
+    key: "compare",
+    label: "Compare",
+    description: "See why performance buyers switch from warped AI avatars to deterministic motion graphics",
+    columns: [
+      {
+        title: "Head-to-Head",
+        items: [
+          { label: "NOVA vs Arcads", href: "/vs/arcads", path: "/vs/arcads" },
+          { label: "NOVA vs Creatify", href: "/vs/creatify", path: "/vs/creatify" },
+          { label: "NOVA vs Pencil AI", href: "/vs/pencil-ai", path: "/vs/pencil-ai" },
+          { label: "NOVA vs Manual Editors", href: "/vs/manual-editors", path: "/vs/manual-editors" },
+        ],
+      },
+    ],
+  },
+  {
+    key: "legacy",
+    label: "Legacy Studio",
+    description: "Classic NOVA generative image, video, character & Brand Kit tools — fully preserved",
     columns: [
       {
         title: "Generate",
         items: [
-          { label: "Generate Free Now", href: "/dashboard/free", path: "/dashboard/free", accent: true },
-          { label: "Generate Image",  href: "/dashboard/models",    path: "/dashboard/models"    },
-          { label: "Generate Video",   href: "/dashboard/generate",  path: "/dashboard/generate"  },
-          { label: "Character & Story Studio", href: "/dashboard/characters", path: "/dashboard/characters" },
-          { label: "UGC Product",   href: "/dashboard/templates", path: "/dashboard/templates" },
-          { label: "Viral Templates", href: "/dashboard/viral-templates", path: "/dashboard/viral-templates" },
-          { href: "/dashboard/landing-page", label: "Landing Page", icon: "▣" },
-          { href: "/dashboard/claude-connect", label: "Claude Connect", icon: "⌁" },
+          { label: "Generate Free Now", href: "/dashboard/free", path: "/dashboard/free" },
+          { label: "Generate Image", href: "/dashboard/models", path: "/dashboard/models" },
+          { label: "Generate Video", href: "/dashboard/generate", path: "/dashboard/generate" },
+          { label: "UGC & Viral Templates", href: "/dashboard/viral-templates", path: "/dashboard/viral-templates" },
         ],
       },
       {
-        title: "Resources",
+        title: "Assets",
         items: [
-          { label: "Brand Kit",     href: "/dashboard/brandkit",  path: "/dashboard/brandkit"  },
-          { label: "Uploads",       href: "/dashboard/uploads",   path: "/dashboard/uploads"   },
-          { label: "Projects",      href: "/dashboard/projects",  path: "/dashboard/projects"  },
-        ],
-      },
-    ],
-  },
-  {
-    key: "produto",
-    label: "Product",
-    description: "Learn more about NOVA and choose your plan",
-    columns: [
-      {
-        title: "NOVA",
-        items: [
-          { label: "Home",                href: "/",                     path: "/"                      },
-          { label: "Pricing",             href: "/pricing",              path: "/pricing"               },
-          { label: "Claude AI", href: "/claude", path: "/claude" },
-          { label: "Characters", href: "/dashboard/characters", path: "/dashboard/characters" },
-          { label: "Product Ad Generator",href: "/product-ad-generator", path: "/product-ad-generator"  },
-          { label: "Character Stories", href: "/dashboard/characters", path: "/dashboard/characters" },
-          { label: "Explore",            href: "/explore",              path: "/explore"               },
-        ],
-      },
-    ],
-  },
-  {
-    key: "api",
-    label: "API",
-    description: "Use NOVA models in your own project",
-    columns: [
-      {
-        title: "Developer",
-        items: [
-          { label: "API Credits",   href: "/dashboard/settings/api-keys", path: "/dashboard/settings/api-keys" },
-          { label: "Billing",       href: "/dashboard/settings/billing",   path: "/dashboard/settings/billing"  },
-          { label: "Settings",      href: "/dashboard/settings",           path: "/dashboard/settings"           },
-        ],
-      },
-    ],
-  },
-  {
-    key: "empresa",
-    label: "Company",
-    description: "Legal information and contact",
-    columns: [
-      {
-        title: "Company",
-        items: [
-          { label: "Contact",  href: "/contact", path: "/contact" },
-          { label: "Terms",   href: "/terms",   path: "/terms"   },
-          { label: "Privacy",  href: "/privacy", path: "/privacy" },
+          { label: "Brand Kit", href: "/dashboard/brandkit", path: "/dashboard/brandkit" },
+          { label: "Projects", href: "/dashboard/projects", path: "/dashboard/projects" },
+          { label: "Uploads", href: "/dashboard/uploads", path: "/dashboard/uploads" },
+          { label: "Explore", href: "/explore", path: "/explore" },
         ],
       },
     ],
@@ -88,21 +102,16 @@ const MENU_GROUPS = [
 
 function isActivePath(pathname, item) {
   const routePath = item.path || item.href;
-
+  if (routePath.includes("#")) return false;
   if (routePath === "/") return pathname === "/";
-
-  if (pathname === routePath) return true;
-  if (pathname === item.href) return true;
-
+  if (pathname === routePath || pathname === item.href) return true;
   if (!routePath.includes("[") && pathname.startsWith(routePath + "/")) return true;
-  if (!item.href.includes("[") && item.href !== "/" && pathname.startsWith(item.href + "/")) return true;
-
   return false;
 }
 
 function groupIsActive(pathname, group) {
   return group.columns.some((column) =>
-    column.items.some((item) => isActivePath(pathname, item))
+    column.items.some((item) => isActivePath(pathname, item)),
   );
 }
 
@@ -124,10 +133,22 @@ function MenuItem({ item, pathname, closeMenu }) {
       ].join(" ")}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className={active || accented ? "text-sm font-black text-[#D7FF00]" : "text-sm font-black text-white/80 group-hover:text-white"}>
+        <span
+          className={
+            active || accented
+              ? "text-sm font-black text-[#D7FF00]"
+              : "text-sm font-bold text-[#F5F5F0]/80 group-hover:text-[#F5F5F0]"
+          }
+        >
           {item.label}
         </span>
-        <span className={active || accented ? "text-[#D7FF00]" : "text-white/25 group-hover:text-[#D7FF00]"}>
+        <span
+          className={
+            active || accented
+              ? "text-[#D7FF00]"
+              : "text-white/25 group-hover:text-[#D7FF00]"
+          }
+        >
           →
         </span>
       </div>
@@ -137,42 +158,41 @@ function MenuItem({ item, pathname, closeMenu }) {
 
 function MegaPanel({ group, pathname, closeMenu }) {
   return (
-    <div className="absolute left-1/2 top-[64px] hidden w-[min(1180px,calc(100vw-32px))] -translate-x-1/2 rounded-3xl border border-white/10 bg-[#070707]/95 p-5 shadow-[0_30px_120px_rgba(0,0,0,.75)] backdrop-blur-2xl lg:block">
-      <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_20%_0%,rgba(215,255,0,.10),transparent_28%),radial-gradient(circle_at_90%_20%,rgba(37,99,235,.12),transparent_28%)]" />
+    <div className="absolute left-1/2 top-[68px] hidden w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 rounded-3xl border border-white/12 bg-[#070707]/96 p-5 shadow-[0_30px_120px_rgba(0,0,0,.82)] backdrop-blur-2xl lg:block">
+      <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_18%_0%,rgba(215,255,0,.11),transparent_32%),radial-gradient(circle_at_88%_20%,rgba(16,185,129,.09),transparent_32%)]" />
 
-      <div className="relative z-10 grid gap-5 lg:grid-cols-[280px_1fr]">
-        <div className="rounded-2xl border border-white/8 bg-white/[.035] p-5">
-          <p className="text-[11px] font-black uppercase tracking-[.22em] text-[#D7FF00]">
-            NOVA Menu
+      <div className="relative z-10 grid gap-5 lg:grid-cols-[270px_1fr]">
+        <div className="rounded-2xl border border-white/8 bg-white/[.03] p-5">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-[#D7FF00]">
+            NOVA 2.0
           </p>
-          <h3 className="mt-3 text-2xl font-black text-white">
+          <h3 className="mt-2.5 font-display text-2xl font-extrabold text-[#F5F5F0]">
             {group.label}
           </h3>
-          <p className="mt-3 text-sm leading-6 text-white/45">
+          <p className="mt-2.5 text-xs leading-6 text-[#F5F5F0]/55">
             {group.description}
           </p>
 
           <Link
-            href="/pricing"
+            href="/ad-audit"
             onClick={closeMenu}
-            className="mt-6 inline-flex rounded-xl bg-[#D7FF00] px-5 py-3 text-xs font-black uppercase tracking-[.14em] text-black no-underline hover:bg-[#c7ef00]"
+            className="mt-5 inline-flex rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.14em] text-[#050505] no-underline transition hover:bg-[#c7ef00]"
           >
-            View Pricing
+            Free Ad Audit →
           </Link>
         </div>
 
         <div
           className={[
             "grid gap-4",
-            group.columns.length >= 4 ? "lg:grid-cols-4" : "",
-            group.columns.length === 3 ? "lg:grid-cols-3" : "",
+            group.columns.length >= 3 ? "lg:grid-cols-3" : "",
             group.columns.length === 2 ? "lg:grid-cols-2" : "",
             group.columns.length === 1 ? "lg:grid-cols-1" : "",
           ].join(" ")}
         >
           {group.columns.map((column) => (
             <div key={column.title}>
-              <p className="mb-3 text-[11px] font-black uppercase tracking-[.18em] text-white/35">
+              <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[.18em] text-[#F5F5F0]/40">
                 {column.title}
               </p>
               <div className="space-y-2">
@@ -201,17 +221,20 @@ export default function TopNav() {
   const currentGroup = MENU_GROUPS.find((group) => group.key === openMenu);
 
   return (
-    <nav className="sticky top-0 z-[100] border-b border-white/10 bg-[#050505]/95 backdrop-blur-2xl">
+    <nav className="sticky top-0 z-[100] border-b border-white/10 bg-[#050505]/92 backdrop-blur-2xl">
       <div
-        className="relative mx-auto flex h-[76px] max-w-[1600px] items-center justify-between gap-4 px-4 md:px-6"
+        className="relative mx-auto flex h-[74px] max-w-[1540px] items-center justify-between gap-4 px-4 md:px-6"
         onMouseLeave={() => setOpenMenu(null)}
       >
-        <Link href="/" className="flex shrink-0 items-center no-underline">
+        <Link href="/" className="flex shrink-0 items-center gap-2 no-underline">
           <img
             src="/nova/logo-nova.jpeg"
             alt="NOVA"
-            className="h-12 w-auto object-contain md:h-14"
+            className="h-11 w-auto rounded-lg object-contain md:h-12"
           />
+          <span className="hidden rounded-md border border-[#D7FF00]/35 bg-[#D7FF00]/10 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-wider text-[#D7FF00] sm:inline-block">
+            MOTION
+          </span>
         </Link>
 
         <div className="hidden items-center gap-1 lg:flex">
@@ -222,13 +245,15 @@ export default function TopNav() {
             return (
               <button
                 key={group.key}
+                type="button"
                 onMouseEnter={() => setOpenMenu(group.key)}
                 onFocus={() => setOpenMenu(group.key)}
+                onClick={() => setOpenMenu((cur) => (cur === group.key ? null : group.key))}
                 className={[
-                  "rounded-xl px-4 py-2 text-[11px] font-black uppercase tracking-[.14em] transition",
+                  "cursor-pointer rounded-xl px-3.5 py-2 text-[11px] font-black uppercase tracking-[.14em] transition",
                   active || opened
-                    ? "bg-[#D7FF00] text-black"
-                    : "bg-transparent text-white/50 hover:bg-white/8 hover:text-white",
+                    ? "bg-[#D7FF00] text-[#050505]"
+                    : "bg-transparent text-[#F5F5F0]/60 hover:bg-white/8 hover:text-[#F5F5F0]",
                 ].join(" ")}
               >
                 {group.label}
@@ -237,10 +262,22 @@ export default function TopNav() {
           })}
 
           <Link
-            href="/dashboard/free"
-            className="ml-2 rounded-xl border border-[#D7FF00]/35 bg-[#D7FF00]/10 px-4 py-2 text-[11px] font-black uppercase tracking-[.14em] text-[#D7FF00] no-underline transition hover:bg-[#D7FF00] hover:text-black"
+            href="/pricing"
+            className={[
+              "rounded-xl px-3.5 py-2 text-[11px] font-black uppercase tracking-[.14em] no-underline transition",
+              pathname === "/pricing"
+                ? "bg-[#D7FF00] text-[#050505]"
+                : "text-[#F5F5F0]/60 hover:bg-white/8 hover:text-[#F5F5F0]",
+            ].join(" ")}
           >
-            Generate Free Now
+            Pricing
+          </Link>
+
+          <Link
+            href="/ad-audit"
+            className="ml-2 rounded-xl border border-[#D7FF00]/40 bg-[#D7FF00]/10 px-4 py-2 text-[11px] font-black uppercase tracking-[.14em] text-[#D7FF00] no-underline transition hover:bg-[#D7FF00] hover:text-[#050505]"
+          >
+            Free Ad Audit
           </Link>
         </div>
 
@@ -248,26 +285,26 @@ export default function TopNav() {
           <Show when="signed-out">
             <Link
               href="/sign-in"
-              className="hidden rounded-xl border border-white/15 px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-white/75 no-underline transition hover:border-white/30 hover:text-white sm:inline-flex"
+              className="hidden rounded-xl border border-white/15 px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-[#F5F5F0]/75 no-underline transition hover:border-white/30 hover:text-white sm:inline-flex"
             >
               Sign In
             </Link>
 
             <Link
               href="/sign-up"
-              className="rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-black no-underline transition hover:bg-[#c7ef00] md:px-5"
+              className="rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-[#050505] no-underline transition hover:bg-[#c7ef00] md:px-5"
             >
-              Sign Up
+              Start Free
             </Link>
           </Show>
 
           <Show when="signed-in">
             <CreditBalancePill />
             <Link
-              href="/dashboard"
-              className="hidden rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-black no-underline transition hover:bg-[#c7ef00] sm:inline-flex"
+              href="/dashboard/ad-engine"
+              className="hidden rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-[#050505] no-underline transition hover:bg-[#c7ef00] sm:inline-flex"
             >
-              Dashboard
+              Ad Engine
             </Link>
 
             <UserButton
@@ -282,6 +319,7 @@ export default function TopNav() {
           </Show>
 
           <button
+            type="button"
             onClick={() => setMobileOpen((v) => !v)}
             className="grid h-10 w-10 place-items-center rounded-xl border border-white/12 bg-white/[.03] text-xl text-white lg:hidden"
             aria-label="Open menu"
@@ -300,31 +338,37 @@ export default function TopNav() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-white/10 bg-[#050505] px-4 pb-5 lg:hidden">
-          <div className="mx-auto max-w-[760px] space-y-5 pt-4">
+        <div className="max-h-[82vh] overflow-y-auto border-t border-white/10 bg-[#050505] px-4 pb-6 lg:hidden">
+          <div className="mx-auto max-w-[760px] space-y-4 pt-4">
             <Link
-              href="/dashboard/free"
+              href="/ad-audit"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-between rounded-2xl bg-[#D7FF00] px-5 py-4 text-xs font-black uppercase tracking-[.14em] text-black no-underline"
+              className="flex items-center justify-between rounded-2xl bg-[#D7FF00] px-5 py-4 text-xs font-black uppercase tracking-[.14em] text-[#050505] no-underline"
             >
-              <span>Generate Free Now</span><span>→</span>
+              <span>Run Free URL Ad Audit</span>
+              <span>→</span>
             </Link>
 
             {MENU_GROUPS.map((group) => (
-              <div key={group.key} className="rounded-2xl border border-white/10 bg-white/[.025] p-4">
-                <p className="text-xs font-black uppercase tracking-[.18em] text-[#D7FF00]">
+              <div
+                key={group.key}
+                className="rounded-2xl border border-white/10 bg-white/[.025] p-4"
+              >
+                <p className="font-mono text-[11px] font-black uppercase tracking-[.18em] text-[#D7FF00]">
                   {group.label}
                 </p>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {group.columns.flatMap((column) => column.items).map((item) => (
-                    <MenuItem
-                      key={`${group.key}-${item.path || item.href}`}
-                      item={item}
-                      pathname={pathname}
-                      closeMenu={() => setMobileOpen(false)}
-                    />
-                  ))}
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {group.columns
+                    .flatMap((column) => column.items)
+                    .map((item) => (
+                      <MenuItem
+                        key={`${group.key}-${item.path || item.href}`}
+                        item={item}
+                        pathname={pathname}
+                        closeMenu={() => setMobileOpen(false)}
+                      />
+                    ))}
                 </div>
               </div>
             ))}
