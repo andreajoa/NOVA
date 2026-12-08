@@ -127,9 +127,15 @@ export default function NovaMotionHome() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(preset && !clean ? { preset } : { url: clean, preset }),
       });
-      const data = (await res.json()) as StoreAdScanResult & { error?: string };
+      const rawText = await res.text();
+      let data = {} as StoreAdScanResult & { error?: string };
+      try {
+        data = JSON.parse(rawText) as StoreAdScanResult & { error?: string };
+      } catch {
+        data = { error: `Could not read that URL (HTTP ${res.status}). Check the link or try a direct product page.` } as StoreAdScanResult & { error?: string };
+      }
       if (!res.ok) {
-        setScanError(data.error || "Could not scan that URL.");
+        setScanError(data.error || `Could not scan that URL (HTTP ${res.status}).`);
         return;
       }
       setScanResult(data);
