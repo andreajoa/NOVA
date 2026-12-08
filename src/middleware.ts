@@ -39,6 +39,9 @@ const isPublicRoute = createRouteMatcher([
   "/ai(.*)",
   // CC0 music library fetched by the GPU worker without a session.
   "/music(.*)",
+  // Owner panel (own password) and its first-party visit counter.
+  "/painel(.*)",
+  "/api/painel(.*)",
 ]);
 
 const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
@@ -58,6 +61,9 @@ function shouldBypassClerk(pathname: string): boolean {
     pathname === "/api/ad-engine/unsubscribe" ||
     pathname === "/api/ad-engine/prospector-preview" ||
     pathname.startsWith("/api/cron") ||
+    pathname === "/painel" ||
+    pathname.startsWith("/painel/") ||
+    (pathname.startsWith("/api/painel/") && pathname !== "/api/painel/t") ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
     pathname === "/llms.txt" ||
