@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { makeId } from "@/lib/ad-engine/crypto";
-import { scanStoreForMotionAds } from "@/lib/ad-engine/scanner";
+import { fetchPublicShopifyCatalog, scanStoreForMotionAds } from "@/lib/ad-engine/scanner";
 import { ensureAdEngineSchema, isD1Configured } from "@/lib/ad-engine/schema";
 import { normalizeAndValidatePublicUrl } from "@/lib/ad-engine/ssrf";
 import { queryD1 } from "@/lib/db";
@@ -14,6 +14,11 @@ const postSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("scan"),
     url: z.string().trim().min(3).max(2048),
+  }),
+  z.object({
+    mode: z.literal("shopify_catalog"),
+    url: z.string().trim().min(3).max(2048),
+    limit: z.number().int().min(1).max(12).optional().default(6),
   }),
   z.object({
     mode: z.literal("manual"),
@@ -53,9 +58,9 @@ export async function POST(req: Request) {
 
   try {
     await ensureAdEngineSchema();
-    const id = makeId("prod");
 
     if (parsed.data.mode === "scan") {
+      const id = makeId("prod");
       const scan = await scanStoreForMotionAds(parsed.data.url);
       await queryD1(
         `INSERT INTO ad_products
@@ -95,6 +100,57 @@ export async function POST(req: Request) {
       });
     }
 
+    if (parsed.data.mode === "shopify_catalog") {
+      const { domain, products } = await fetchPublicShopifyCatalog(
+        parsed.data.url,
+        parsed.data.limit,
+      );
+      const storeId = makeId("str");
+      await queryD1(
+        `INSERT INTO ad_stores (id, user_id, provider, shop_domain, access_token_enc, status, last_sync_at)
+         VALUES (?, ?, 'shopify-public', ?, '', 'connected', datetime('now'))`,
+        [storeId, userId, domain],
+      );
+      const inserted = [];
+      for (const p of products) {
+        const id = makeId("prod");
+        const brand = (p.vendor || domain.split(".")[0] || domain).slice(0, 42);
+        const img = p.images[0] || "";
+        const score = Math.min(
+          100,
+          (img ? 25 : 6) + (p.priceLabel ? 25 : 8) + (p.description.length >= 20 ? 20 : 10) + 25,
+        );
+        await queryD1(
+          `INSERT INTO ad_products
+            (id, user_id, store_id, domain, source_url, title, brand_name, description, price_label, image_url, platform, readiness_score)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Shopify', ?)`,
+          [id, userId, storeId, domain, p.productUrl, p.title, brand, p.description.slice(0, 400), p.priceLabel, img, score],
+        );
+        inserted.push({
+          id,
+          user_id: userId,
+          store_id: storeId,
+          domain,
+          source_url: p.productUrl,
+          title: p.title,
+          brand_name: brand,
+          description: p.description.slice(0, 400),
+          price_label: p.priceLabel,
+          image_url: img,
+          platform: "Shopify",
+          readiness_score: score,
+          created_at: new Date().toISOString(),
+        });
+      }
+      return NextResponse.json({
+        ok: true,
+        domain,
+        imported: inserted.length,
+        products: inserted,
+      });
+    }
+
+    const id = makeId("prod");
     const validatedUrl = normalizeAndValidatePublicUrl(parsed.data.sourceUrl);
     const domain = validatedUrl.hostname.toLowerCase().replace(/^www\./, "");
     const safeImage = parsed.data.imageUrl
@@ -143,9 +199,19 @@ export async function POST(req: Request) {
       },
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Could not save product.";
-    const isClient = /blocked|invalid|valid public|only http|standard ports|credentials/i.test(msg);
-    return NextResponse.json({ error: msg }, { status: isClient ? 400 : 500 });
+    const rawMsg = err instanceof Error ? err.message : "Could not save product.";
+    const isSecurityOrSyntax =
+      /private, local|loopback ip|internal ip|invalid url|valid public|only http|standard ports|credentials/i.test(
+        rawMsg,
+      );
+    const isUpstream = /^(BLOCKED_BY_STORE|PAGE_NOT_FOUND|UPSTREAM_ERROR|EMPTY_PAGE|TIMEOUT|DNS_ERROR|FETCH_ERROR|NO_SHOPIFY_CATALOG):/.test(
+      rawMsg,
+    );
+    const cleanMsg = rawMsg.replace(/^[A-Z_]+:\s*/, "");
+    return NextResponse.json(
+      { error: cleanMsg },
+      { status: isSecurityOrSyntax ? 400 : isUpstream ? 422 : 500 },
+    );
   }
 }
 
