@@ -4,9 +4,9 @@ let schemaPromise: Promise<void> | null = null;
 
 export function isD1Configured(): boolean {
   return Boolean(
-    process.env.CLOUDFLARE_ACCOUNT_ID &&
-    process.env.CLOUDFLARE_D1_DATABASE_ID &&
-    process.env.CLOUDFLARE_API_TOKEN,
+    (process.env.NOVA_CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID) &&
+    (process.env.NOVA_CF_D1_DATABASE_ID || process.env.CLOUDFLARE_D1_DATABASE_ID) &&
+    (process.env.NOVA_CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN),
   );
 }
 

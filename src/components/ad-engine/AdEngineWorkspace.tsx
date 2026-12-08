@@ -1652,7 +1652,7 @@ export default function AdEngineWorkspace() {
                 name: "Cloud MP4 Runner (GitHub Actions)",
                 ready: Boolean(data?.integrations.renderRunner),
                 detail: "Headless Playwright Chromium + FFmpeg encoding via window.__hfSeek(t).",
-                hint: "Set GITHUB_RENDER_TOKEN + RENDER_CALLBACK_SECRET in NexaCloud.",
+                hint: "Set NOVA_RENDER_GH_TOKEN + RENDER_CALLBACK_SECRET in NexaCloud.",
               },
               {
                 name: "Shopify OAuth & GDPR Webhooks",

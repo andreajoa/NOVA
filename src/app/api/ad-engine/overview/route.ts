@@ -11,7 +11,7 @@ function isR2Configured(): boolean {
     process.env.R2_BUCKET &&
       process.env.R2_ACCESS_KEY_ID &&
       process.env.R2_SECRET_ACCESS_KEY &&
-      (process.env.R2_ENDPOINT || process.env.CLOUDFLARE_R2_ENDPOINT),
+      (process.env.R2_ENDPOINT || process.env.NOVA_CF_R2_ENDPOINT || process.env.CLOUDFLARE_R2_ENDPOINT),
   );
 }
 
@@ -27,7 +27,7 @@ export async function GET() {
     workersAi: isWorkersAiConfigured(),
     shopify: Boolean(process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET),
     meta: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
-    renderRunner: Boolean(process.env.GITHUB_RENDER_TOKEN),
+    renderRunner: Boolean(process.env.NOVA_RENDER_GH_TOKEN || process.env.GITHUB_RENDER_TOKEN),
     novamail: Boolean(process.env.NOVAMAIL_API_KEY),
     stripeAdPlans: Boolean(
       process.env.STRIPE_PRICE_AD_STARTER_MONTHLY &&

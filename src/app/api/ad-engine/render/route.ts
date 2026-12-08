@@ -24,7 +24,7 @@ function hasR2(): boolean {
     process.env.R2_BUCKET &&
       process.env.R2_ACCESS_KEY_ID &&
       process.env.R2_SECRET_ACCESS_KEY &&
-      (process.env.R2_ENDPOINT || process.env.CLOUDFLARE_R2_ENDPOINT),
+      (process.env.R2_ENDPOINT || process.env.NOVA_CF_R2_ENDPOINT || process.env.CLOUDFLARE_R2_ENDPOINT),
   );
 }
 
@@ -108,9 +108,9 @@ export async function POST(req: Request) {
       }
     }
 
-    const ghToken = (process.env.GITHUB_RENDER_TOKEN || "").trim();
-    const ghRepo = (process.env.GITHUB_RENDER_REPO || "andreajoa/NOVA").trim();
-    const ghRef = (process.env.GITHUB_RENDER_REF || "main").trim();
+    const ghToken = (process.env.NOVA_RENDER_GH_TOKEN || process.env.GITHUB_RENDER_TOKEN || "").trim();
+    const ghRepo = (process.env.NOVA_RENDER_GH_REPO || process.env.GITHUB_RENDER_REPO || "andreajoa/NOVA").trim();
+    const ghRef = (process.env.NOVA_RENDER_GH_REF || process.env.GITHUB_RENDER_REF || "nexacloud-deploy").trim();
     const appBase = (
       process.env.NEXT_PUBLIC_APP_URL ||
       new URL(req.url).origin ||
@@ -179,7 +179,7 @@ export async function POST(req: Request) {
       downloadUrl: `/api/ad-engine/creatives?id=${encodeURIComponent(creativeId)}&format=html`,
       message: dispatched
         ? "Cloud 1080p 30fps MP4 render dispatched to GitHub Actions Playwright + FFmpeg runner."
-        : "Job saved and standalone HyperFrames + GSAP HTML bundle is ready for immediate download. Add GITHUB_RENDER_TOKEN to enable automatic MP4 encoding.",
+        : "Job saved and standalone HyperFrames + GSAP HTML bundle is ready for immediate download. Add NOVA_RENDER_GH_TOKEN in NexaCloud to enable automatic MP4 encoding.",
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to queue render job.";

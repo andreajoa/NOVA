@@ -6,8 +6,18 @@ const PRIMARY_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 
 function getAiCredentials(): { accountId: string; apiToken: string } | null {
-  const accountId = (process.env.CLOUDFLARE_AI_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
-  const apiToken = (process.env.CLOUDFLARE_AI_API_TOKEN || "").trim();
+  const accountId = (
+    process.env.NOVA_CF_AI_ACCOUNT_ID ||
+    process.env.CLOUDFLARE_AI_ACCOUNT_ID ||
+    process.env.NOVA_CF_ACCOUNT_ID ||
+    process.env.CLOUDFLARE_ACCOUNT_ID ||
+    ""
+  ).trim();
+  const apiToken = (
+    process.env.NOVA_CF_AI_API_TOKEN ||
+    process.env.CLOUDFLARE_AI_API_TOKEN ||
+    ""
+  ).trim();
   if (!accountId || !apiToken) return null;
   return { accountId, apiToken };
 }
