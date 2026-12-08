@@ -1,0 +1,24 @@
+name: Cron — Daily Meta Ads Fatigue Sweep
+
+on:
+  schedule:
+    - cron: "0 14 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger NOVA Ad Fatigue Sweep
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://www.novvideos.online' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET secret is not set yet; skipping sweep cleanly."
+            exit 0
+          fi
+          curl --fail-with-body -sS -X POST "${APP_URL}/api/cron/ad-fatigue" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json"

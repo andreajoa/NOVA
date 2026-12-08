@@ -1,0 +1,183 @@
+name: Render HyperFrames Motion Ad (Cloud MP4)
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "NOVA render job ID"
+        required: true
+        type: string
+      creative_id:
+        description: "NOVA creative ID"
+        required: true
+        type: string
+      user_id:
+        description: "Clerk user ID"
+        required: true
+        type: string
+      html_url:
+        description: "Public R2 URL to standalone HyperFrames HTML"
+        required: true
+        type: string
+      ratio:
+        description: "Aspect ratio (9:16, 4:5, 1:1)"
+        required: true
+        default: "9:16"
+        type: string
+      callback_url:
+        description: "Signed NOVA callback URL"
+        required: true
+        type: string
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      JOB_ID: ${{ inputs.job_id }}
+      CREATIVE_ID: ${{ inputs.creative_id }}
+      USER_ID: ${{ inputs.user_id }}
+      HTML_URL: ${{ inputs.html_url }}
+      RATIO: ${{ inputs.ratio }}
+      CALLBACK_URL: ${{ inputs.callback_url }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
+      RENDER_CALLBACK_SECRET: ${{ secrets.RENDER_CALLBACK_SECRET || secrets.CRON_SECRET }}
+    steps:
+      - name: Setup Node.js 22 & Python 3
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install FFmpeg & Playwright Chromium
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p /tmp/hf-runner && cd /tmp/hf-runner
+          npm init -y >/dev/null 2>&1
+          npm install --no-save playwright @aws-sdk/client-s3
+          npx playwright install chromium
+
+      - name: Capture deterministic 30fps frames & encode H.264 MP4
+        id: encode
+        run: |
+          node - <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const crypto = require("node:crypto");
+          const { execFileSync } = require("node:child_process");
+          const { chromium } = require("/tmp/hf-runner/node_modules/playwright");
+          const { S3Client, PutObjectCommand } = require("/tmp/hf-runner/node_modules/@aws-sdk/client-s3");
+
+          const jobId = process.env.JOB_ID;
+          const creativeId = process.env.CREATIVE_ID;
+          const userId = process.env.USER_ID;
+          const htmlUrl = process.env.HTML_URL;
+          const ratio = process.env.RATIO || "9:16";
+          const callbackUrl = process.env.CALLBACK_URL;
+          const cbSecret = (process.env.RENDER_CALLBACK_SECRET || "").trim();
+
+          const dims =
+            ratio === "1:1"
+              ? { width: 1080, height: 1080 }
+              : ratio === "4:5"
+                ? { width: 1080, height: 1350 }
+                : { width: 1080, height: 1920 };
+
+          async function notify(payload) {
+            if (!callbackUrl || !cbSecret) return;
+            const raw = JSON.stringify(payload);
+            const sig = crypto.createHmac("sha256", cbSecret).update(raw, "utf8").digest("hex");
+            await fetch(callbackUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Nova-Render-Signature": sig,
+              },
+              body: raw,
+            });
+          }
+
+          (async () => {
+            await notify({ jobId, creativeId, status: "rendering" });
+            const outDir = "/tmp/hf-frames";
+            fs.mkdirSync(outDir, { recursive: true });
+
+            const browser = await chromium.launch({ headless: true });
+            const page = await browser.newPage({ viewport: dims, deviceScaleFactor: 1 });
+            const target = htmlUrl.includes("?") ? `${htmlUrl}&capture=1` : `${htmlUrl}?capture=1`;
+            await page.goto(target, { waitUntil: "networkidle", timeout: 30000 });
+            await page.evaluate(() => document.fonts.ready);
+
+            const meta = await page.evaluate(() => window.__hfMeta || { fps: 30, duration: 10 });
+            const fps = Number(meta.fps) || 30;
+            const duration = Number(meta.duration) || 10;
+            const totalFrames = Math.round(fps * duration);
+
+            for (let i = 0; i < totalFrames; i += 1) {
+              const sec = i / fps;
+              await page.evaluate((t) => window.__hfSeek && window.__hfSeek(t), sec);
+              const file = path.join(outDir, `frame_${String(i).padStart(4, "0")}.png`);
+              await page.screenshot({ path: file, type: "png" });
+            }
+            await browser.close();
+
+            const mp4Path = `/tmp/${jobId}.mp4`;
+            execFileSync("ffmpeg", [
+              "-y",
+              "-framerate", String(fps),
+              "-i", path.join(outDir, "frame_%04d.png"),
+              "-c:v", "libx264",
+              "-pix_fmt", "yuv420p",
+              "-crf", "19",
+              "-movflags", "+faststart",
+              mp4Path,
+            ], { stdio: "inherit" });
+
+            const thumbPath = path.join(outDir, "frame_0018.png");
+            const r2 = new S3Client({
+              region: "auto",
+              endpoint: process.env.R2_ENDPOINT,
+              credentials: {
+                accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
+                secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
+              },
+            });
+
+            const mp4Key = `users/${userId}/ad-engine/${jobId}.mp4`;
+            const thumbKey = `users/${userId}/ad-engine/${jobId}.png`;
+            await r2.send(new PutObjectCommand({
+              Bucket: process.env.R2_BUCKET,
+              Key: mp4Key,
+              Body: fs.readFileSync(mp4Path),
+              ContentType: "video/mp4",
+            }));
+            await r2.send(new PutObjectCommand({
+              Bucket: process.env.R2_BUCKET,
+              Key: thumbKey,
+              Body: fs.readFileSync(thumbPath),
+              ContentType: "image/png",
+            }));
+
+            const base = (process.env.R2_PUBLIC_URL || "").replace(/\/$/, "");
+            await notify({
+              jobId,
+              creativeId,
+              status: "rendered",
+              mp4Url: `${base}/${mp4Key}`,
+              thumbUrl: `${base}/${thumbKey}`,
+            });
+            console.log(`RENDERED_OK: ${base}/${mp4Key}`);
+          })().catch(async (err) => {
+            console.error(err);
+            await notify({
+              jobId,
+              creativeId,
+              status: "failed",
+              errorMessage: String(err && err.message ? err.message : err).slice(0, 450),
+            });
+            process.exit(1);
+          });
+          EOF

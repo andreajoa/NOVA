@@ -1,0 +1,63 @@
+name: CI — NOVA Motion Ad Engine
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/nova-motion-ad-engine]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-ad-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_APP_URL: "https://www.novvideos.online"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || 'pk_test_bm92YS1jaS1wbGFjZWhvbGRlci5jbGVyay5hY2NvdW50cy5kZXYk' }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY || 'sk_test_nova_ci_placeholder_key_only' }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY || 'sk_test_nova_ci_placeholder' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (cloud runner)
+        run: npm ci
+
+      - name: TypeScript strict typecheck (Next types + tsc)
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
+      - name: ESLint on Motion Ad Engine modules
+        run: |
+          npx eslint \
+            src/lib/ad-engine \
+            src/components/ad-engine \
+            src/app/ad-audit \
+            src/app/solutions \
+            src/app/vs \
+            src/app/guides \
+            src/app/dashboard/ad-engine \
+            src/app/api/ad-engine \
+            src/app/api/cron \
+            src/app/llms.txt \
+            src/app/llms-full.txt \
+            src/app/page.tsx \
+            src/app/layout.tsx \
+            src/app/robots.ts \
+            src/app/sitemap.ts \
+            src/middleware.ts
+
+      - name: Production Next.js build
+        run: npm run build
