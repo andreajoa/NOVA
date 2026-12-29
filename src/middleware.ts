@@ -46,6 +46,17 @@ const isPublicRoute = createRouteMatcher([
 
 const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
   if (!isPublicRoute(req)) {
+    // Keep the editor and checkout return path on the same origin as the preview.
+    if (/^\/(dashboard|checkout)(\/|$)/.test(req.nextUrl.pathname) && !(await auth()).userId) {
+      const base = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+      const login = new URL("/sign-in", base);
+      const target = new URL(base);
+      target.pathname = req.nextUrl.pathname;
+      target.search = req.nextUrl.search;
+      target.searchParams.delete("_rsc");
+      login.searchParams.set("redirect_url", target.toString());
+      return NextResponse.redirect(login);
+    }
     await auth.protect();
   }
 });
