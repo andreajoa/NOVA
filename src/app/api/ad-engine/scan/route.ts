@@ -12,6 +12,7 @@ const MAX_REQ_PER_WINDOW = 15;
 const rateBucket = new Map<string, number[]>();
 
 const scanBodySchema = z.object({
+  language: z.enum(["pt","en"]).optional(),
   url: z.string().trim().max(2048).optional(),
   preset: z.enum(["novaemail.online", "citeshelf.online"]).optional(),
 });
@@ -164,7 +165,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await scanStoreForMotionAds(url);
+    const result = await scanStoreForMotionAds(url,parsed.data.language);
     return NextResponse.json(result);
   } catch (err: unknown) {
     const rawMsg = err instanceof Error ? err.message : "Could not scan the provided URL.";

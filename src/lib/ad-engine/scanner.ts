@@ -544,7 +544,7 @@ function gradeFor(score: number): string {
   return "D";
 }
 
-export async function scanStoreForMotionAds(rawUrl: string): Promise<StoreAdScanResult> {
+export async function scanStoreForMotionAds(rawUrl: string, language: "pt" | "en" = "en"): Promise<StoreAdScanResult> {
   const normalized = normalizeAndValidatePublicUrl(rawUrl);
   const reqOrigin = `${normalized.protocol}//${normalized.host}`;
 
@@ -818,22 +818,19 @@ export async function scanStoreForMotionAds(rawUrl: string): Promise<StoreAdScan
 
   const readinessScore = pillars.reduce((sum, p) => sum + p.score, 0);
   const { hooks, provider } = await generateMotionAdHooks({
+    language,
     brandName,
     productTitle: title,
-    description: description || `${title} on ${domain}`,
+    description: description || `${title} · ${domain}`,
     priceLabel,
     domain,
   });
 
   const leadHook = hooks[0];
-  const offerBadge = shopifyProd?.compareAtLabel && priceLabel
-    ? `SALE · ${priceLabel} (WAS ${shopifyProd.compareAtLabel})`
-    : priceLabel
-      ? `OFFER · ${priceLabel}`
-      : `${platform.toUpperCase()} STORE`;
+  const offerBadge = (priceLabel || brandName).slice(0,48);
 
   const samplePayload: MotionAdPayload = {
-    brandName,
+    brandName: brandName.slice(0,60),
     domain,
     productTitle: title.slice(0, 56),
     hookHeadline: leadHook?.headline || `Meet ${brandName}.`,
@@ -841,21 +838,11 @@ export async function scanStoreForMotionAds(rawUrl: string): Promise<StoreAdScan
       leadHook?.subheadline ||
       (description || `Built on ${platform}. See full details on ${domain}.`).slice(0, 120),
     offerBadge,
-    priceLabel: priceLabel || domain,
-    proofQuote: description
-      ? description.slice(0, 110)
-      : `Live scanned from ${domain} — ready for 9:16, 4:5 & 1:1 cloud render.`,
-    proofMetricLabel: "AD READINESS SCORE",
-    proofMetricValue: `${readinessScore}/100`,
-    bullets: [
-      imageUrl
-        ? `${images.length} real product photo${images.length > 1 ? "s" : ""} framed at 1080p 30fps`
-        : "Kinetic typography built with HyperFrames + GSAP",
-      priceLabel
-        ? `Clear price anchor (${priceLabel}) in beat 2`
-        : `5 Llama 3.3 angles ready for split-testing`,
-      "Uploads to Meta Ads strictly as PAUSED draft",
-    ],
+    priceLabel: (priceLabel || domain).slice(0,48),
+    proofQuote: (description || title).slice(0,110),
+    proofMetricLabel: priceLabel ? (language==="pt"?"Preço":"Price") : brandName.slice(0,48),
+    proofMetricValue: (priceLabel || domain).slice(0,24),
+    bullets: [title.slice(0,80),priceLabel || brandName.slice(0,60),domain.slice(0,100)],
     ctaText: leadHook?.cta || "Shop Now",
     imageUrl,
     accentColor: "#D7FF00",

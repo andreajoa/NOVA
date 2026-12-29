@@ -18,6 +18,7 @@ export const config = z
       .regex(/^https:\/\//)
       .max(1900),
     title: z.string().trim().min(2).max(100),
+    variant: z.string().trim().max(100).optional(),
     copy: z.string().trim().min(2).max(500),
     creative: z.string().max(100),
     image: z.string().max(2000),
@@ -44,6 +45,8 @@ export type State = {
   video?: string;
   creative?: string;
   ad?: string;
+  adB?: string;
+  creativeB?: string;
   pending?: string;
   last?: string;
 };

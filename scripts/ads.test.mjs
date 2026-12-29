@@ -94,6 +94,7 @@ test("D1, scoped access, paused campaign, retry, pagination, cooldown and signed
       account: "act_9",
       currency: "BRL",
       name: "Demo",
+      variant: "Comparação B",
       title: "Teste",
       copy: "Teste",
       image: "https://example.org/image.png",
@@ -114,7 +115,14 @@ test("D1, scoped access, paused campaign, retry, pagination, cooldown and signed
   await assert.rejects(manage("a", id, "build"));
   await manage("a", id, "build");
   await manage("a", id, "build");
-  assert.deepEqual(calls, ["campaigns", "adsets", "adcreatives", "ads"]);
+  assert.deepEqual(calls, [
+    "campaigns",
+    "adsets",
+    "adcreatives",
+    "ads",
+    "adcreatives",
+    "ads",
+  ]);
   const data = await sync("a", "act_9");
   assert.equal(data.length, 1);
   await manage("a", id, "evaluate", data);

@@ -19,7 +19,7 @@
     .cta,
     summary,
     header a,
-    .photo span,
+    .photo button,
     small
   ) {
   display: flex;
@@ -180,7 +180,10 @@
   font: 800 clamp(23px, 2.7vw, 42px)/1 var(--font-display);
   letter-spacing: -0.04em;
 }
-.photo span {
+.photo button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
   background: white;
   color: #15181b;
@@ -337,5 +340,15 @@
 @media (max-width: 760px) {
   .home header nav {
     display: none !important;
+  }
+}
+
+.home .photo button:hover {
+  background: var(--lime);
+  color: #10120f;
+}
+@media (max-width: 760px) {
+  .preview > div:last-child {
+    order: -1;
   }
 }

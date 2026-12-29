@@ -177,9 +177,20 @@ export default function AdEngineWorkspace() {
   const [creativeTitle, setCreativeTitle] = useState("NovaMail · Kinetic Hook (9:16)");
   const [payload, setPayload] = useState<MotionAdPayload>(() => resolveInitialPayload(tplParam));
   useEffect(() => {
-    if(sp.get("preview")!=="1") return;
-    try { const raw=sessionStorage.getItem("nova-preview"); if(raw) { const p=JSON.parse(raw); if(p?.hookHeadline && p?.domain && p?.templateId) {setPayload(p);window.gtag?.("event","nova_editor_open")} } } catch {}
-  },[sp]);
+    if (sp.get("preview") !== "1") return;
+    const raw = sessionStorage.getItem("nova-preview");
+    if (!raw) return;
+    void import("@/lib/ad-engine/validation").then(({ motionPayloadSchema }) => {
+      try {
+        const parsed = motionPayloadSchema.safeParse(JSON.parse(raw));
+        if (!parsed.success) return;
+        const item = parsed.data as MotionAdPayload;
+        setPayload(item);
+        setCreativeTitle(item.productTitle.slice(0, 110));
+        window.gtag?.("event", "nova_editor_open");
+      } catch { /* A stale preview must not block the editor. */ }
+    });
+  }, [sp]);
   const [hooks, setHooks] = useState<GeneratedHook[]>([]);
   const [hookProvider, setHookProvider] = useState<string>("");
   const [busyHooks, setBusyHooks] = useState(false);

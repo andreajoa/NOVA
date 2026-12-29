@@ -1,0 +1,23 @@
+# NOVA Ads
+
+O site de produção usa a branch nexacloud-deploy. O dashboard autenticado fica em /dashboard/ads. O estúdio continua em /dashboard/ad-engine. A prévia pública usa o navegador da pessoa para transferir a edição até o login, na mesma aba e domínio.
+
+## Verificação
+
+- Execute `npx tsc --noEmit` e `npx tsx --test scripts/ads.test.mjs` com Node 22.13+ ou 24. Os testes usam SQLite em memória, D1 e Meta simulados.
+- No navegador, abra a página em português e inglês, teste os formatos e clique no exemplo. Teste também com uma página pública de produto. Os eventos GA4 são nova_demo, nova_format, nova_preview_start, nova_preview_ready, nova_preview_error, nova_continue_editor e nova_editor_open. Compare a proporção de visitas que chegam ao editor por dispositivo, idioma e origem. A prévia de exemplo pula o evento de leitura do link.
+- Confira o último build do NexaCloud. Os avisos Missing identificam integrações ainda sem configuração. Configure os valores no projeto nova, sem registrá-los no Git. Preserve o segredo usado para cifrar as conexões.
+- Use uma conta de teste para validar o envio pausado. Nunca ative campanhas para um teste técnico.
+
+## Conexões
+
+- Meta usa META_APP_ID e META_APP_SECRET. Callback em https://www.novvideos.online/api/ad-engine/meta/callback. O acesso de terceiros depende da aprovação das permissões solicitadas. A criação usa um conjunto com público amplo e país, fora de categorias especiais. WhatsApp e agendamentos medem cliques em links. Compras e cadastros usam pixel. Anúncio, conjunto e campanha começam pausados. Uma falha de transporte com resultado incerto bloqueia repetição. Confira o recurso no Gerenciador antes de reconciliar o ID em nova_ads.state.
+- Google Ads usa GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET e GOOGLE_ADS_DEVELOPER_TOKEN. Callback em https://www.novvideos.online/api/ads/google. GOOGLE_ADS_VERSION permite ajustar a versão. Para uma conta com acesso direto, consulte os resultados e valide a campanha Search em rascunho. O painel faz consulta manual. O piloto automático é exclusivo da Meta.
+- Shopify usa SHOPIFY_CLIENT_ID e SHOPIFY_CLIENT_SECRET. Reconecte para consentir em read_orders e verifique a assinatura ORDERS_PAID. Atribuição por nova_id na landing_site. O total de pedidos pagos não deduz estornos. Preserve a query string no redirecionamento da loja.
+- FlowNexa e NovaMail usam uma chave por proprietário e origem. Em Conexões gere e guarde a chave no servidor de origem. A emissão de nova chave invalida a anterior. Ao fechar a venda, envie POST JSON a https://www.novvideos.online/api/webhooks/ads com os campos source (flownexa ou novamail), event (ID estável do pedido de até 100 caracteres alfanuméricos, hífen ou sublinhado), nova_id (UUID da query do anúncio), amount (número positivo em unidades da moeda) e currency (ISO em maiúsculas). Envie x-nova-time em segundos Unix e x-nova-signature com o HMAC-SHA256 hexadecimal de timestamp + ponto + corpo exato, usando a chave do canal. A janela é de cinco minutos. Envie somente dados da venda, sem dados pessoais. Os totais ficam separados por canal e moeda para evitar misturar vendas e atribuição da Meta.
+
+## Operação
+
+O cron autenticado por CRON_SECRET roda no minuto 42 de cada hora e atende até 12 contas por execução em rodízio. O relatório da Meta considera sete dias e até 2.500 anúncios por conta. A rotina usa a mesma moeda da conta, sem conversões. Somente campanhas criadas pela NOVA e configuradas para automação podem receber alterações. Para interromper a gestão, use Voltar ao manual. Para parar a veiculação, use Pausar na Meta e confirme no Gerenciador.
+
+No modo assistido, a ação exige nova avaliação e aprovação da mesma recomendação. No automático, após o gasto mínimo, ROAS abaixo da metade da meta sugere pausa. Abaixo da meta reduz em até 10% até o orçamento inicial. Três compras e ROAS de pelo menos 120% da meta permitem alta de até 10%. Existe intervalo mínimo de 24 horas entre ajustes de orçamento. A referência mensal é por campanha. Se o gasto reportado somado a um dia exceder essa referência, a ação é pausar. Atrasos de métricas e indisponibilidade das APIs podem causar gastos superiores. Configure também os limites no gerenciador da plataforma. A distribuição entre variações do mesmo conjunto cabe à Meta.

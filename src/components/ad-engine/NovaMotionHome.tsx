@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type {
   MotionAdPayload,
-  StoreAdScanResult,
+  GeneratedHook,
   AspectRatio,
 } from "@/lib/ad-engine/types";
 import HyperFramesAdStage from "./HyperFramesAdStage";
@@ -26,11 +26,60 @@ export default function NovaMotionHome({
   const [url, input] = useState(""),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
-  const [result, show] = useState<StoreAdScanResult>(),
+  const [result, show] = useState<{ domain: string; hooks: GeneratedHook[] }>(),
     [preview, edit] = useState<MotionAdPayload>();
   const [ratio, size] = useState<AspectRatio>("4:5");
   const track = (name: string) =>
     window.gtag?.("event", name, { language: pt ? "pt" : "en" });
+  function demo() {
+    const headline = t("Sabor de verão.", "A sip of summer.");
+    const message = t(
+      "Limão, gelo e uma pausa ao sol.",
+      "Lime, ice and a little sunshine.",
+    );
+    const cta = t("Experimentar", "Try it now");
+    const hooks: GeneratedHook[] = [
+      headline,
+      t("Abra o verão.", "Open up summer."),
+      t("Que tal uma Luma?", "Ready for a Luma?"),
+    ].map((text, i) => ({
+      headline: text,
+      subheadline: message,
+      cta,
+      angle: "Luma",
+      rationale: "",
+      funnel: "TOF",
+      recommendedTemplate:
+        i === 0
+          ? "kinetic-hook"
+          : i === 1
+            ? "product-orbit-3d"
+            : "urgency-launch",
+    }));
+    show({ domain: t("Exemplo • Luma", "Example • Luma"), hooks });
+    edit({
+      brandName: "LUMA",
+      domain: window.location.hostname,
+      productTitle: "Luma Lime",
+      hookHeadline: headline,
+      subheadline: message,
+      offerBadge: "LIME",
+      priceLabel: "",
+      proofQuote: "",
+      proofMetricLabel: "",
+      proofMetricValue: "",
+      bullets: [t("Limão", "Lime"), t("Sirva com gelo", "Serve chilled")],
+      ctaText: cta,
+      imageUrl: window.location.origin + "/nova/luma.png",
+      accentColor: "#D6FA56",
+      templateId: "kinetic-hook",
+      ratio,
+    });
+    track("nova_demo");
+    requestAnimationFrame(() =>
+      document.getElementById("preview")?.scrollIntoView({ block: "start" }),
+    );
+  }
   async function scan() {
     if (busy) return;
     wait(true);
@@ -40,7 +89,7 @@ export default function NovaMotionHome({
       const response = await fetch("/api/ad-engine/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({ url: url.trim(), language: pt ? "pt" : "en" }),
         signal: AbortSignal.timeout(35000),
       });
       const data = await response.json();
@@ -179,7 +228,7 @@ export default function NovaMotionHome({
         </div>
         <div className={s.stage}>
           <div className={s.meta}>
-            <strong>LUMA®</strong> {t("Anúncio ilustrativo", "Illustrative ad")}
+            <strong>LUMA</strong> {t("Anúncio ilustrativo", "Illustrative ad")}
           </div>
           <div
             className={s.photo}
@@ -195,9 +244,10 @@ export default function NovaMotionHome({
             />
             <div>
               <b>{t("Sabor de verão.", "A sip of summer.")}</b>
-              <span>
-                {t("Experimentar", "Try it now")} <ArrowUpRight size={15} />
-              </span>
+              <button type="button" disabled={busy} onClick={demo}>
+                {t("Testar com este exemplo", "Try this example")}{" "}
+                <ArrowUpRight size={15} />
+              </button>
             </div>
           </div>
           <div className={s.tabs}>
@@ -230,6 +280,7 @@ export default function NovaMotionHome({
                   edit({
                     ...preview,
                     hookHeadline: h.headline,
+                    ctaText: h.cta,
                     subheadline: h.subheadline,
                     templateId: h.recommendedTemplate,
                   })

@@ -8,6 +8,7 @@ export default function Ads() {
     [account, pick] = useState(""),
     [msg, notify] = useState(""),
     [busy, wait] = useState(false),
+    [margin, setMargin] = useState(""),
     [mode, choose] = useState("manual"),
     [goal, aim] = useState("traffic"),
     [key, reveal] = useState(""),
@@ -71,7 +72,7 @@ export default function Ads() {
       const r = await fetch("/api/ad-engine/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: draft.link }),
+        body: JSON.stringify({ url: draft.link, language: "pt" }),
       });
       const j = await r.json();
       if (!r.ok) throw Error();
@@ -170,6 +171,13 @@ export default function Ads() {
           }}
         >
           <h2>1. O que você quer divulgar?</h2>
+          <a
+            href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Pesquisar concorrentes na Biblioteca de Anúncios ↗
+          </a>
           <div className={s.grid}>
             <label>
               Objetivo
@@ -206,6 +214,14 @@ export default function Ads() {
           <div className={s.grid}>
             {field("Nome da campanha", "name")}
             {field("Título do anúncio", "title")}
+            <label>
+              Segundo título opcional para comparar anúncios
+              <input
+                name="variant"
+                maxLength={100}
+                placeholder="Mesmo orçamento, distribuição pela Meta"
+              />
+            </label>
             {field("Texto principal", "copy")}
             {field("URL da imagem, se não usar vídeo", "image", "url")}
             <label>
@@ -307,7 +323,7 @@ export default function Ads() {
                     {a.ad ? "Anúncio " + a.ad : "Criação incompleta"} ·{" "}
                     {a.last || "Consulte a situação atual na Meta"}
                   </p>
-                  {!a.ad && (
+                  {(!a.ad || (p.variant && !a.adB)) && (
                     <button
                       disabled={busy || !!a.pending}
                       onClick={() => act("build", { id: x.id })}
@@ -315,6 +331,7 @@ export default function Ads() {
                       Retomar criação
                     </button>
                   )}
+                  {a.adB && <p>Variação B · {a.adB}</p>}
                   {a.campaign && (
                     <button
                       disabled={busy}
@@ -384,6 +401,24 @@ export default function Ads() {
           {report && (
             <>
               <p>Consulta em {report.checked} UTC</p>
+              <label>
+                Margem de contribuição antes dos anúncios (%)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={margin}
+                  onChange={(e) => setMargin(e.target.value)}
+                />
+              </label>
+              {margin !== "" && +margin >= 0 && +margin <= 100 && (
+                <p>
+                  Resultado estimado após mídia, antes de custos fixos ·{" "}
+                  {money(
+                    (total("revenue") * Number(margin)) / 100 - total("spend"),
+                  )}
+                </p>
+              )}
               <div className={s.grid}>
                 {Object.entries({
                   Investimento: money(total("spend")),
@@ -403,7 +438,14 @@ export default function Ads() {
               </div>
               {metrics.map((m) => (
                 <article key={m.id}>
-                  {m.name}
+                  {m.name} · {m.campaign}
+                  <p>
+                    ROAS {m.spend ? (m.revenue / m.spend).toFixed(2) : "—"} ·
+                    Frequência {m.frequency.toFixed(2)} · CTR{" "}
+                    {m.impressions
+                      ? ((100 * m.clicks) / m.impressions).toFixed(2) + "%"
+                      : "—"}
+                  </p>
                   <p>
                     {money(m.spend)} · {m.clicks} cliques · {m.orders} compras ·{" "}
                     {money(m.revenue)} em receita

@@ -27,6 +27,7 @@ export function isWorkersAiConfigured(): boolean {
 }
 
 export function buildDeterministicHooks(input: {
+  language?: "pt" | "en";
   brandName: string;
   productTitle: string;
   description: string;
@@ -38,53 +39,21 @@ export function buildDeterministicHooks(input: {
   const priceBit = input.priceLabel ? ` — ${input.priceLabel}` : "";
   const cleanDesc = (input.description || `Explore ${shortTitle} on ${input.domain}.`).slice(0, 110);
 
-  return [
-    {
-      angle: "Pattern Interrupt · Direct Outcome",
-      funnel: "TOF",
-      headline: `Stop Scrolling. Meet ${brand}.`,
-      subheadline: cleanDesc,
-      cta: "Shop Now",
-      recommendedTemplate: "kinetic-hook",
-      rationale: "Opens with bold kinetic contrast inside 0.8s to boost 3-second thumb-stop rate.",
-    },
-    {
-      angle: "Problem / Fix Split",
-      funnel: "MOF",
-      headline: `Why Teams Switch To ${brand}`,
-      subheadline: `Built around real results — zero bloated setup on ${input.domain}.`,
-      cta: "See How It Works",
-      recommendedTemplate: "before-after-split",
-      rationale: "Dual-pane comparison isolates friction vs payoff for mid-funnel evaluators.",
-    },
-    {
-      angle: "Verified Proof & Specs",
-      funnel: "MOF",
-      headline: `Every Spec. Zero Guesswork.`,
-      subheadline: `${shortTitle}${priceBit}. Transparent features straight from ${input.domain}.`,
-      cta: "Inspect Details",
-      recommendedTemplate: "metric-ticker",
-      rationale: "Monospace ledger format converts skeptical buyers better than hype copy.",
-    },
-    {
-      angle: "Price Anchor / Offer",
-      funnel: "BOF",
-      headline: input.priceLabel ? `Get Started From ${input.priceLabel}` : `Upgrade With ${brand} Today`,
-      subheadline: `Ready right now at ${input.domain} — refresh stale retargeting ads fast.`,
-      cta: "Claim Offer",
-      recommendedTemplate: "price-drop-flash",
-      rationale: "Sharp price anchor + rotated real media card closes warm cart abandoners.",
-    },
-    {
-      angle: "Editorial Brand Poster",
-      funnel: "TOF",
-      headline: `${shortTitle}, Rebuilt Fast.`,
-      subheadline: `High-contrast typography + real media built for Meta Reels & Feed.`,
-      cta: "Explore Live",
-      recommendedTemplate: "editorial-manychat",
-      rationale: "Paper-to-obsidian visual inversion stands out in dark social feeds.",
-    },
-  ];
+  const pt=input.language==="pt";
+  const cta=pt?"Ver produto":"View product"
+  const titles=pt?[
+    shortTitle, "Conheça "+brand, shortTitle+priceBit, "Veja os detalhes de "+shortTitle, "Descubra a seleção de "+brand
+  ]:[
+    shortTitle, "Meet "+brand,shortTitle+priceBit, "A closer look at "+shortTitle, "Explore the collection from "+brand
+  ]
+  if(!input.priceLabel) titles[2]=pt?"Já conhece "+shortTitle+"?":"Have you seen "+shortTitle+"?"
+  const templates:TemplateId[]=["kinetic-hook","product-orbit-3d","price-drop-flash","editorial-manychat","urgency-launch"]
+  return titles.map((headline,i)=>({
+    angle:headline.slice(0,48),headline:headline.slice(0,82),
+    subheadline:(i===0?cleanDesc:pt?"Confira "+shortTitle+" em "+input.domain:"Find "+shortTitle+" at "+input.domain).slice(0,140),
+    cta, funnel:i===2?"BOF":i===0?"TOF":"MOF",
+    recommendedTemplate:templates[i],rationale:pt?"Sugestão baseada nos dados da página.":"Based on the product page."
+  }))
 }
 
 function parseHooksJson(rawText: string, fallback: GeneratedHook[]): GeneratedHook[] | null {
@@ -138,6 +107,7 @@ export async function generateMotionAdHooks(input: {
   description: string;
   priceLabel: string;
   domain: string;
+  language?: "pt" | "en";
   fatigueContext?: string;
 }): Promise<{ hooks: GeneratedHook[]; provider: "workers-ai" | "deterministic" }> {
   const fallback = buildDeterministicHooks(input);
@@ -145,7 +115,8 @@ export async function generateMotionAdHooks(input: {
   if (!creds) return { hooks: fallback, provider: "deterministic" };
 
   const systemPrompt =
-    "You are an elite US Meta Ads direct-response creative director writing sharp kinetic motion-graphics ad copy (HyperFrames + GSAP). " +
+    (input.language==="pt"?"Write all customer-facing copy in Brazilian Portuguese. ":"Write in English. ")+
+    "You are a Meta Ads direct-response creative director writing sharp kinetic motion-graphics ad copy (HyperFrames + GSAP). " +
     "Never invent fake star ratings, fake testimonials, or unverified claims. " +
     "EVERY headline MUST be a punchy 3 to 6 word phrase (16 to 44 characters) naming a real product trait, outcome, or offer — NEVER a single-word label like 'Elegance' or 'Crafted'. " +
     "Each subheadline must be 45 to 115 characters grounded in the provided product details. " +

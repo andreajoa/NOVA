@@ -67,7 +67,14 @@ export async function manage(
             ". Confira os IDs na Meta antes de repetir.",
         );
       const create = async (
-        key: "campaign" | "set" | "video" | "creative" | "ad",
+        key:
+          | "adB"
+          | "creativeB"
+          | "campaign"
+          | "set"
+          | "video"
+          | "creative"
+          | "ad",
         edge: string,
         fields: Record<string, unknown>,
       ) => {
@@ -136,7 +143,7 @@ export async function manage(
           : lead
             ? "SIGN_UP"
             : p.goal === "booking"
-              ? "BOOK_TRAVEL"
+              ? "LEARN_MORE"
               : "LEARN_MORE",
         value: { link },
       };
@@ -186,6 +193,24 @@ export async function manage(
         adset_id,
         creative: { creative_id },
       });
+      if (p.variant) {
+        const variant = structuredClone(media) as Record<
+          string,
+          Record<string, unknown>
+        >;
+        if (variant.video_data) variant.video_data.title = p.variant;
+        else variant.link_data.name = p.variant;
+        const alt = await create("creativeB", "adcreatives", {
+          name: p.name + " B",
+          object_story_spec: { page_id: p.page, ...variant },
+        });
+        await create("adB", "ads", {
+          ...paused,
+          name: p.name + " B",
+          adset_id,
+          creative: { creative_id: alt },
+        });
+      }
       return await log(
         owner,
         id,
@@ -195,6 +220,7 @@ export async function manage(
     if (
       !metrics ||
       !state.ad ||
+      (p.variant && !state.adB) ||
       !state.campaign ||
       !state.set ||
       p.mode === "manual"
@@ -216,7 +242,9 @@ export async function manage(
     const before = state.last;
     const rec = decision(
       p,
-      metrics.filter((m) => m.id === state.ad && m.set === state.set),
+      metrics.filter(
+        (m) => (m.id === state.ad || m.id === state.adB) && m.set === state.set,
+      ),
       monthSpend,
       daily,
     );
