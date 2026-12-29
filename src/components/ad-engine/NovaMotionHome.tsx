@@ -65,9 +65,9 @@ export default function NovaMotionHome({
       subheadline: message,
       offerBadge: "LIME",
       priceLabel: "",
-      proofQuote: "",
-      proofMetricLabel: "",
-      proofMetricValue: "",
+      proofQuote: message,
+      proofMetricLabel: "LUMA",
+      proofMetricValue: "LIME",
       bullets: [t("Limão", "Lime"), t("Sirva com gelo", "Serve chilled")],
       ctaText: cta,
       imageUrl: window.location.origin + "/nova/luma.png",
@@ -165,7 +165,7 @@ export default function NovaMotionHome({
             )}
           </small>
           <h1>
-            {t("Do link da loja", "From product link")}
+            {t("Do link da loja", "From a link")}
             <br />
             {t("ao anúncio", "to video ad")}
             <br />

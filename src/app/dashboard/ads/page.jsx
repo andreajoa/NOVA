@@ -25,6 +25,38 @@ export default function Ads() {
         style: "currency",
         currency: current?.currency || "BRL",
       }).format(n);
+  function downloadPlan(form) {
+    const c = Object.fromEntries(new FormData(form));
+    const summary = [
+      "NOVA Ads • Plano de campanha",
+      c.name || "Rascunho",
+      "Objetivo — " + form.querySelector("select").selectedOptions[0].text,
+      "Destino — " + c.link,
+      "Título — " + c.title,
+      "Alternativa — " + c.variant,
+      "Texto — " + c.copy,
+      "Imagem — " + c.image,
+      "Vídeo — " + (data.files?.find((v) => v.id === c.creative)?.title || ""),
+      "País — " + c.country,
+      "Moeda — " + (current?.currency || c.currency || "BRL"),
+      "Orçamento diário — " + c.daily,
+      "Máximo diário — " + c.maximum,
+      "Referência mensal — " + c.monthly,
+      "Meta de ROAS — " + c.target,
+      "Gasto mínimo para avaliar — " + c.minimum,
+      "Modo — " + mode,
+      "Este arquivo não publica anúncios.",
+    ];
+    const url = URL.createObjectURL(
+      new Blob([summary.join("\n")], { type: "text/plain;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "NOVA-campanha.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    window.gtag?.("event", "nova_plan_download");
+  }
   async function refresh() {
     const r = await fetch("/api/ads", { cache: "no-store" });
     if (!r.ok) throw Error("Não foi possível carregar o painel.");
@@ -147,6 +179,7 @@ export default function Ads() {
           key={id}
           onSubmit={(e) => {
             e.preventDefault();
+            if (!id) return downloadPlan(e.currentTarget);
             const c = Object.fromEntries(new FormData(e.currentTarget));
             for (const n of [
               "daily",
@@ -240,10 +273,21 @@ export default function Ads() {
           <p>
             Público amplo no país escolhido. Apenas campanhas fora das
             categorias especiais da Meta. Valores por campanha em{" "}
-            {current?.currency || "moeda da conta"}.
+            {current?.currency || "moeda selecionada"}.
           </p>
           <div className={s.grid}>
-            {field("ID da página do Facebook", "page")}
+            {id ? (
+              field("ID da página do Facebook", "page")
+            ) : (
+              <label>
+                Moeda
+                <select name="currency">
+                  {["BRL", "USD", "EUR", "GBP", "AUD", "CAD"].map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               País (duas letras)
               <input
@@ -253,7 +297,9 @@ export default function Ads() {
                 required
               />
             </label>
-            {["sale", "lead"].includes(goal) && field("ID do pixel", "pixel")}
+            {id &&
+              ["sale", "lead"].includes(goal) &&
+              field("ID do pixel", "pixel")}
             {[
               ["daily", "Orçamento diário", 30],
               ["maximum", "Máximo diário", 45],
@@ -291,16 +337,25 @@ export default function Ads() {
             mensal orienta as regras e não garante um teto de cobrança. No modo
             manual não há intervenção.
           </p>
-          {mode === "auto" && (
+          {id && mode === "auto" && (
             <label>
               <input type="checkbox" name="authorized" required /> Autorizo
               pausas e ajustes de até 10% por dia após a ativação. A NOVA usa as
               compras e o ROAS dos últimos sete dias.
             </label>
           )}
-          <button className={s.primary} disabled={!id || busy}>
-            Criar campanha pausada →
+          <button
+            type="button"
+            className={!id ? s.primary : ""}
+            onClick={(e) => downloadPlan(e.currentTarget.form)}
+          >
+            Baixar plano de campanha
           </button>
+          {id && (
+            <button className={s.primary} disabled={busy}>
+              Criar campanha pausada →
+            </button>
+          )}
         </form>
       )}
       {tab === "Campanhas" && (

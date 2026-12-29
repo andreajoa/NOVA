@@ -133,9 +133,9 @@ export default function HyperFramesAdStage({
     payload.bullets.length > 0
       ? payload.bullets
       : [
-          "Real product visuals — zero distortion",
-          "Crisp kinetic type rendered at 30fps",
-          "Uploaded strictly as PAUSED Meta draft",
+          payload.productTitle,
+          payload.offerBadge,
+          payload.domain,
         ]
   ).slice(0, 3);
 
@@ -308,7 +308,7 @@ export default function HyperFramesAdStage({
               className="rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em]"
               style={{ color: mutedColor }}
             >
-              {beat.label}
+              {payload.domain}
             </span>
           </div>
 
@@ -324,7 +324,7 @@ export default function HyperFramesAdStage({
               >
                 {Array.from({ length: 6 }).map((_, i) => (
                   <span key={i}>
-                    ✦ {payload.offerBadge || spec.tag} · {payload.priceLabel || payload.domain}
+                    ✦ {payload.offerBadge || payload.brandName} · {payload.priceLabel || payload.domain}
                   </span>
                 ))}
               </div>
@@ -348,10 +348,10 @@ export default function HyperFramesAdStage({
                       }}
                     >
                       <div className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#EF4444]">
-                        BEFORE · AD FATIGUE
+                        {payload.productTitle}
                       </div>
                       <p className="mt-1 text-xs font-semibold text-[#F5F5F0]/80">
-                        Stale static banners & warped AI labels driving up CPA.
+                        {payload.subheadline}
                       </p>
                     </div>
                     <div
@@ -374,7 +374,7 @@ export default function HyperFramesAdStage({
                         className="font-mono text-[9px] font-black uppercase tracking-[0.18em]"
                         style={{ color: accent }}
                       >
-                        AFTER · {payload.brandName}
+                        {payload.brandName}
                       </div>
                       <h3 className="mt-1.5 font-display text-2xl font-extrabold leading-[1.02] tracking-tight">
                         {payload.hookHeadline}
@@ -454,7 +454,7 @@ export default function HyperFramesAdStage({
                         transform: `translateY(${(1 - pop) * 16}px) scale(${0.88 + pop * 0.12})`,
                       }}
                     >
-                      {payload.offerBadge || spec.tag}
+                      {payload.offerBadge || payload.brandName}
                     </div>
                     <h3
                       className={[
@@ -537,13 +537,13 @@ export default function HyperFramesAdStage({
                         className="absolute left-3 top-3 rounded-full px-2 py-0.5 font-mono text-[8px] font-black text-[#050505]"
                         style={{ backgroundColor: accent, opacity: clamp01(localT * 3) }}
                       >
-                        ● 1080P REAL ASSET
+                        {payload.brandName}
                       </span>
                       <span
                         className="absolute bottom-3 right-3 rounded-full bg-black/80 px-2 py-0.5 font-mono text-[8px] font-bold text-white"
                         style={{ opacity: clamp01((localT - 0.2) * 3) }}
                       >
-                        GSAP 30FPS
+                        {payload.offerBadge}
                       </span>
                     </>
                   )}
@@ -573,9 +573,9 @@ export default function HyperFramesAdStage({
 
                 {spec.id === "editorial-manychat" && (
                   <div className="flex flex-wrap gap-1.5">
-                    {["REAL PHOTOS", "GSAP MOTION", "PAUSED DRAFT"].map((kw, i) => (
+                    {[payload.brandName,payload.offerBadge,payload.ctaText].map((kw, i) => (
                       <span
-                        key={kw}
+                        key={i}
                         className="rounded-full px-2.5 py-0.5 font-mono text-[9px] font-black uppercase"
                         style={{
                           backgroundColor: Math.floor(localT * 3) === i ? accent : "rgba(255,255,255,0.1)",

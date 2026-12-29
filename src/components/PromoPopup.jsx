@@ -21,7 +21,7 @@ export default function PromoPopup() {
   }, []);
 
   // Não mostrar popup em dashboard/logado trabalhando.
-  if (pathname === "/" || pathname.startsWith("/sign-") || pathname === "/pricing" || pathname.startsWith("/dashboard")) return null;
+  if (pathname.startsWith("/checkout") || pathname === "/" || pathname.startsWith("/sign-") || pathname === "/pricing" || pathname.startsWith("/dashboard")) return null;
   if (!visible) return null;
 
   function close() {

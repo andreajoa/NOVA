@@ -255,7 +255,7 @@ export function buildHyperFramesHtml(payload: MotionAdPayload): string {
 
   <div class="topbar">
     <div class="brand-pill"><span class="dot"></span>${escapeHtml(payload.brandName)}</div>
-    <div class="tag-pill">${escapeHtml(spec.tag)}</div>
+    <div class="tag-pill">${escapeHtml(payload.domain)}</div>
   </div>
 
   <!-- SCENE 1: HOOK (0.0s -> 2.6s) -->
