@@ -176,6 +176,10 @@ export default function AdEngineWorkspace() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [creativeTitle, setCreativeTitle] = useState("NovaMail · Kinetic Hook (9:16)");
   const [payload, setPayload] = useState<MotionAdPayload>(() => resolveInitialPayload(tplParam));
+  useEffect(() => {
+    if(sp.get("preview")!=="1") return;
+    try { const raw=sessionStorage.getItem("nova-preview"); if(raw) { const p=JSON.parse(raw); if(p?.hookHeadline && p?.domain && p?.templateId) {setPayload(p);window.gtag?.("event","nova_editor_open")} } } catch {}
+  },[sp]);
   const [hooks, setHooks] = useState<GeneratedHook[]>([]);
   const [hookProvider, setHookProvider] = useState<string>("");
   const [busyHooks, setBusyHooks] = useState(false);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyShopifyHmacBase64 } from "@/lib/ad-engine/crypto";
 import { ensureAdEngineSchema, isD1Configured } from "@/lib/ad-engine/schema";
+import { rows,setup } from "@/lib/ads/storage";
 import { queryD1 } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -29,6 +30,17 @@ export async function POST(req: Request) {
 
   const effectiveShop = (shopDomain || String(parsedBody.shop_domain || "")).trim().toLowerCase();
 
+  if(topic==="orders/paid" && shopDomain && parsedBody.financial_status==="paid" && !parsedBody.test){
+    const landing=new URL(String(parsedBody.landing_site||"/"),"https://"+shopDomain)
+    const id=landing.searchParams.get("nova_id")
+    const amount=Number(parsedBody.total_price)
+    const currency=String(parsedBody.currency)
+    const order=String(parsedBody.id)
+    if(id && amount>0 && /^[A-Z]{3}$/.test(currency) && /^\d+$/.test(order)){
+      await setup()
+      await rows("INSERT OR IGNORE INTO nova_sales(source,event,id,amount,currency) SELECT 'shopify',?,a.id,?,? FROM nova_ads a JOIN ad_stores s ON a.owner=s.user_id WHERE s.provider='shopify' AND s.shop_domain=? AND s.status='connected' AND a.id=?",shopDomain+"/"+order,amount,currency,shopDomain,id)
+    }
+  }
   if (
     isD1Configured() &&
     effectiveShop &&

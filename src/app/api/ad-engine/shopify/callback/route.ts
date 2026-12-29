@@ -113,6 +113,11 @@ export async function GET(req: Request) {
         [storeId, userId, shop, encryptToken(accessToken)],
       );
 
+      if(tokenJson && String((tokenJson as {scope?:string}).scope||"").split(",").includes("read_orders")){
+        const sub=await fetch("https://"+shop+"/admin/api/2026-10/graphql.json",{method:"POST",headers:{"Content-Type":"application/json","X-Shopify-Access-Token":accessToken},body:JSON.stringify({query:"mutation Register($uri: URL!) { webhookSubscriptionCreate(topic: ORDERS_PAID, webhookSubscription:{uri:$uri,format:JSON}) { userErrors {message} } }",variables:{uri:origin+"/api/ad-engine/shopify/webhooks"}}),signal:AbortSignal.timeout(8000)}).catch(()=>null)
+        const registration=await sub?.json().catch(()=>null)
+        if(!registration?.data?.webhookSubscriptionCreate||registration.data.webhookSubscriptionCreate.userErrors?.length)console.warn("Shopify order subscription requires review")
+      }
       // Pull up to 25 active products via Admin GraphQL
       const gqlQuery = `{
         products(first: 25, query: "status:active") {

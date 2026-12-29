@@ -54,7 +54,7 @@ export async function GET(req: Request) {
 
   try {
     const redirectUri = `${origin}/api/ad-engine/meta/callback`;
-    const tokenUrl = new URL("https://graph.facebook.com/v21.0/oauth/access_token");
+    const tokenUrl = new URL("https://graph.facebook.com/v25.0/oauth/access_token");
     tokenUrl.searchParams.set("client_id", appId);
     tokenUrl.searchParams.set("client_secret", appSecret);
     tokenUrl.searchParams.set("redirect_uri", redirectUri);
@@ -72,7 +72,7 @@ export async function GET(req: Request) {
 
     // Attempt upgrade to long-lived token
     try {
-      const llUrl = new URL("https://graph.facebook.com/v21.0/oauth/access_token");
+      const llUrl = new URL("https://graph.facebook.com/v25.0/oauth/access_token");
       llUrl.searchParams.set("grant_type", "fb_exchange_token");
       llUrl.searchParams.set("client_id", appId);
       llUrl.searchParams.set("client_secret", appSecret);
@@ -86,7 +86,7 @@ export async function GET(req: Request) {
       // Keep short-lived token if long-lived exchange times out
     }
 
-    const acctUrl = new URL("https://graph.facebook.com/v21.0/me/adaccounts");
+    const acctUrl = new URL("https://graph.facebook.com/v25.0/me/adaccounts");
     acctUrl.searchParams.set("fields", "id,account_id,name,currency,account_status");
     acctUrl.searchParams.set("limit", "10");
     acctUrl.searchParams.set("access_token", accessToken);
@@ -99,6 +99,7 @@ export async function GET(req: Request) {
       : { data: [] };
 
     const accounts = acctJson.data ?? [];
+    if (!accounts.length || !isD1Configured()) return NextResponse.redirect(`${dashUrl}&meta=oauth_error`);
     if (isD1Configured()) {
       await ensureAdEngineSchema();
       const encrypted = encryptToken(accessToken);

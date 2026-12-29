@@ -10,15 +10,16 @@ const MENU_GROUPS = [
   {
     key: "platform",
     label: "Platform",
-    description: "Autonomous HyperFrames + GSAP motion-graphics ad engine for Shopify & Meta Ads",
+    description: "Turn a product link into a video and manage your campaigns",
     columns: [
       {
         title: "Motion Ad Engine",
         items: [
           { label: "Free URL Ad Audit", href: "/ad-audit", path: "/ad-audit", accent: true },
+          { label: "NOVA Ads", href: "/dashboard/ads", path: "/dashboard/ads" },
           { label: "Motion Studio Workspace", href: "/dashboard/ad-engine", path: "/dashboard/ad-engine" },
-          { label: "8 GSAP Templates", href: "/#templates", path: "/#templates" },
-          { label: "Pricing ($99–$499)", href: "/pricing", path: "/pricing" },
+          { label: "Video templates", href: "/dashboard/ad-engine?tab=studio", path: "/dashboard/ad-engine?tab=studio" },
+          { label: "Plans", href: "/pricing", path: "/pricing" },
         ],
       },
       {
@@ -75,7 +76,7 @@ const MENU_GROUPS = [
   },
   {
     key: "legacy",
-    label: "Legacy Studio",
+    label: "Creative Studio",
     description: "Classic NOVA generative image, video, character & Brand Kit tools — fully preserved",
     columns: [
       {
@@ -176,7 +177,7 @@ function MegaPanel({ group, pathname, closeMenu }) {
           <Link
             href="/ad-audit"
             onClick={closeMenu}
-            className="mt-5 inline-flex rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.14em] text-[#050505] no-underline transition hover:bg-[#c7ef00]"
+            className="mt-5 inline-flex rounded-xl bg-[#D7FF00] px-4 py-2.5 text-sm font-medium text-[#050505] no-underline transition hover:bg-[#c7ef00]"
           >
             Free Ad Audit →
           </Link>
@@ -219,22 +220,16 @@ export default function TopNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const currentGroup = MENU_GROUPS.find((group) => group.key === openMenu);
+  if (pathname === "/") return null;
 
   return (
-    <nav className="sticky top-0 z-[100] border-b border-white/10 bg-[#050505]/92 backdrop-blur-2xl">
+    <nav className="sticky top-0 z-[100] border-b border-white/10 bg-[#10120f]/95 backdrop-blur-2xl">
       <div
         className="relative mx-auto flex h-[74px] max-w-[1540px] items-center justify-between gap-4 px-4 md:px-6"
         onMouseLeave={() => setOpenMenu(null)}
       >
         <Link href="/" className="flex shrink-0 items-center gap-2 no-underline">
-          <img
-            src="/nova/logo-nova.jpeg"
-            alt="NOVA"
-            className="h-11 w-auto rounded-lg object-contain md:h-12"
-          />
-          <span className="hidden rounded-md border border-[#D7FF00]/35 bg-[#D7FF00]/10 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-wider text-[#D7FF00] sm:inline-block">
-            MOTION
-          </span>
+          <span className="font-display text-3xl font-black tracking-tighter">NOVA <span className="text-[#d6fa56]">✳</span></span>
         </Link>
 
         <div className="hidden items-center gap-1 lg:flex">
@@ -250,7 +245,7 @@ export default function TopNav() {
                 onFocus={() => setOpenMenu(group.key)}
                 onClick={() => setOpenMenu((cur) => (cur === group.key ? null : group.key))}
                 className={[
-                  "cursor-pointer rounded-xl px-3.5 py-2 text-[11px] font-black uppercase tracking-[.14em] transition",
+                  "cursor-pointer rounded-xl px-3.5 py-2 text-sm font-medium transition",
                   active || opened
                     ? "bg-[#D7FF00] text-[#050505]"
                     : "bg-transparent text-[#F5F5F0]/60 hover:bg-white/8 hover:text-[#F5F5F0]",
@@ -264,7 +259,7 @@ export default function TopNav() {
           <Link
             href="/pricing"
             className={[
-              "rounded-xl px-3.5 py-2 text-[11px] font-black uppercase tracking-[.14em] no-underline transition",
+              "rounded-xl px-3.5 py-2 text-sm font-medium no-underline transition",
               pathname === "/pricing"
                 ? "bg-[#D7FF00] text-[#050505]"
                 : "text-[#F5F5F0]/60 hover:bg-white/8 hover:text-[#F5F5F0]",
@@ -275,7 +270,7 @@ export default function TopNav() {
 
           <Link
             href="/ad-audit"
-            className="ml-2 rounded-xl border border-[#D7FF00]/40 bg-[#D7FF00]/10 px-4 py-2 text-[11px] font-black uppercase tracking-[.14em] text-[#D7FF00] no-underline transition hover:bg-[#D7FF00] hover:text-[#050505]"
+            className="ml-2 rounded-xl border border-[#D7FF00]/40 bg-[#D7FF00]/10 px-4 py-2 text-sm font-medium text-[#D7FF00] no-underline transition hover:bg-[#D7FF00] hover:text-[#050505]"
           >
             Free Ad Audit
           </Link>
@@ -301,10 +296,10 @@ export default function TopNav() {
           <Show when="signed-in">
             <CreditBalancePill />
             <Link
-              href="/dashboard/ad-engine"
+              href="/dashboard/ads"
               className="hidden rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-[#050505] no-underline transition hover:bg-[#c7ef00] sm:inline-flex"
             >
-              Ad Engine
+              NOVA Ads
             </Link>
 
             <UserButton

@@ -27,10 +27,10 @@ export async function GET(req: Request) {
   const state = Buffer.from(`${raw}:${sig}`, "utf8").toString("base64url");
 
   const redirectUri = `${origin}/api/ad-engine/meta/callback`;
-  const oauthUrl = new URL("https://www.facebook.com/v21.0/dialog/oauth");
+  const oauthUrl = new URL("https://www.facebook.com/v25.0/dialog/oauth");
   oauthUrl.searchParams.set("client_id", appId);
   oauthUrl.searchParams.set("redirect_uri", redirectUri);
-  oauthUrl.searchParams.set("scope", "ads_read,ads_management");
+  oauthUrl.searchParams.set("scope", "ads_read,ads_management,pages_show_list,pages_read_engagement,pages_manage_ads");
   oauthUrl.searchParams.set("response_type", "code");
   oauthUrl.searchParams.set("state", state);
 

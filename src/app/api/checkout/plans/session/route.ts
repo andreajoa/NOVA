@@ -15,12 +15,12 @@ const LEGACY_PRICE_MAP: Record<string, string> = {
 
 function resolvePriceId(key: string): { priceId: string | undefined; isAdPlan: boolean } {
   const adEnvMap: Record<string, string | undefined> = {
-    ad_starter_monthly: process.env.STRIPE_PRICE_AD_STARTER_MONTHLY?.trim(),
-    ad_starter_annual:  process.env.STRIPE_PRICE_AD_STARTER_ANNUAL?.trim(),
-    ad_growth_monthly:  process.env.STRIPE_PRICE_AD_GROWTH_MONTHLY?.trim(),
-    ad_growth_annual:   process.env.STRIPE_PRICE_AD_GROWTH_ANNUAL?.trim(),
-    ad_scale_monthly:   process.env.STRIPE_PRICE_AD_SCALE_MONTHLY?.trim(),
-    ad_scale_annual:    process.env.STRIPE_PRICE_AD_SCALE_ANNUAL?.trim(),
+    ad_starter_monthly: process.env.STRIPE_PRICE_AD_STARTER_MONTHLY?.trim() || "price_1UkONbPsIezuzlaE3hdQJrg8",
+    ad_starter_annual:  process.env.STRIPE_PRICE_AD_STARTER_ANNUAL?.trim() || "price_1UkONcPsIezuzlaEf0xey30V",
+    ad_growth_monthly:  process.env.STRIPE_PRICE_AD_GROWTH_MONTHLY?.trim() || "price_1UkONdPsIezuzlaEfNM9Ys4M",
+    ad_growth_annual:   process.env.STRIPE_PRICE_AD_GROWTH_ANNUAL?.trim() || "price_1UkONdPsIezuzlaEKsJl4eRm",
+    ad_scale_monthly:   process.env.STRIPE_PRICE_AD_SCALE_MONTHLY?.trim() || "price_1UkONfPsIezuzlaE2FC7zSHK",
+    ad_scale_annual:    process.env.STRIPE_PRICE_AD_SCALE_ANNUAL?.trim() || "price_1UkONgPsIezuzlaE4k3fKdhB",
   };
 
   if (key in adEnvMap) {

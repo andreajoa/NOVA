@@ -24,11 +24,11 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   title: {
-    default: "NOVA — Autonomous Motion-Graphics Ad Engine",
+    default: "NOVA — Product video ads with AI",
     template: "%s | NOVA",
   },
   description:
-    "Turn Shopify catalogs & product URLs into 1080p 30fps HyperFrames + GSAP motion-graphics Meta ads with automated fatigue radar and PAUSED draft uploads.",
+    "Turn your product link into a video ad for Instagram and Facebook. Preview it for free.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

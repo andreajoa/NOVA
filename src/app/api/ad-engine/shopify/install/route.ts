@@ -50,7 +50,7 @@ export async function GET(req: Request) {
   const redirectUri = `${origin}/api/ad-engine/shopify/callback`;
   const authUrl = new URL(`https://${normalizedShop}/admin/oauth/authorize`);
   authUrl.searchParams.set("client_id", clientId);
-  authUrl.searchParams.set("scope", "read_products");
+  authUrl.searchParams.set("scope", "read_products,read_orders");
   authUrl.searchParams.set("redirect_uri", redirectUri);
   authUrl.searchParams.set("state", state);
 

@@ -6,13 +6,14 @@ import { useState } from "react";
 import CreditBalanceCard from "@/components/CreditBalanceCard";
 
 const navGroups = [
-  { label: "FLAGSHIP", items: [
+  { label: "WORKSPACE", items: [
+      { href: "/dashboard/ads", label: "NOVA Ads", icon: "↗", accent: true },
       { href: "/dashboard/ad-engine",          label: "Motion Ad Engine", icon: "◈", accent: true },
       { href: "/ad-audit",                     label: "Free URL Audit",   icon: "◎" },
       { href: "/dashboard",                    label: "Dashboard",        icon: "▦" },
       { href: "/dashboard/projects",           label: "Projects",         icon: "▣" },
   ]},
-  { label: "LEGACY STUDIO", collapsible: true, items: [
+  { label: "CREATIVE TOOLS", collapsible: true, items: [
       { href: "/dashboard/free",               label: "Generate Free",    icon: "⚡" },
       { href: "/dashboard/models",             label: "Image Models",     icon: "⬛" },
       { href: "/dashboard/generate",           label: "Video Models",     icon: "▶" },
@@ -45,11 +46,11 @@ const mobileItems = [
   { href: "/dashboard/ad-engine", label: "Ad Engine", icon: "◈", accent: true },
   { href: "/dashboard",           label: "Home",      icon: "▦" },
   { href: "/dashboard/generate",  label: "Video",     icon: "▶" },
-  { href: "/dashboard/models",    label: "Image",     icon: "⬛" },
+  { href: "/dashboard/ads", label: "Ads", icon: "↗" },
 ];
 
 const mobileDrawerGroups = [
-  { label: "LEGACY STUDIO", icon: "✦", items: [
+  { label: "CREATIVE TOOLS", icon: "✦", items: [
       { href: "/dashboard/free",            label: "Generate Free",   icon: "⚡" },
       { href: "/dashboard/templates",       label: "UGC Templates",   icon: "✦" },
       { href: "/dashboard/landing-page",    label: "Landing Page",    icon: "▣" },

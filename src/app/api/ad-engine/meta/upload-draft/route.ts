@@ -133,7 +133,7 @@ export async function POST(req: Request) {
       : `act_${String(account.ad_account_id)}`;
 
     // 1. Upload rendered MP4 from R2 into Meta Ad Account video library
-    const videoRes = await fetch(`https://graph.facebook.com/v21.0/${actId}/advideos`, {
+    const videoRes = await fetch(`https://graph.facebook.com/v25.0/${actId}/advideos`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -158,11 +158,12 @@ export async function POST(req: Request) {
 
     const videoJson = (await videoRes.json()) as { id?: string };
     const metaVideoId = videoJson.id || "";
-    let metaAdId = metaVideoId;
+    if (!metaVideoId) return NextResponse.json({error:"Meta did not confirm the upload."},{status:502});
+    let metaAdId = "";
 
     // 2. If both adSetId and pageId were supplied, create the Ad Creative + Ad strictly PAUSED
     if (parsed.data.adSetId && parsed.data.pageId && metaVideoId) {
-      const adCreativeRes = await fetch(`https://graph.facebook.com/v21.0/${actId}/adcreatives`, {
+      const adCreativeRes = await fetch(`https://graph.facebook.com/v25.0/${actId}/adcreatives`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -188,7 +189,7 @@ export async function POST(req: Request) {
       if (adCreativeRes.ok) {
         const crJson = (await adCreativeRes.json()) as { id?: string };
         if (crJson.id) {
-          const adRes = await fetch(`https://graph.facebook.com/v21.0/${actId}/ads`, {
+          const adRes = await fetch(`https://graph.facebook.com/v25.0/${actId}/ads`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -208,6 +209,10 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!metaAdId) {
+      if (parsed.data.pageId || parsed.data.adSetId) return NextResponse.json({error:"Video uploaded, but the ad was not confirmed. Check both IDs and video processing in Meta.",metaVideoId},{status:502});
+      return NextResponse.json({ok:true,metaVideoId,message:"Video uploaded to the media library only. No ad created."});
+    }
     await queryD1(
       `UPDATE ad_creatives
        SET status = 'uploaded_paused', meta_ad_id = ?, meta_status = ?, updated_at = datetime('now')
