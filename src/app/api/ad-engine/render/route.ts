@@ -133,7 +133,7 @@ export async function POST(req: Request) {
       await queryD1(
         `INSERT INTO ad_creatives
           (id, user_id, product_id, title, template_id, ratio, status, payload_json, meta_status)
-         VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, 'PAUSED')`,
+         VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, 'PAUSED')`,
         [
           creativeId,
           userId,
@@ -167,17 +167,27 @@ export async function POST(req: Request) {
     const ghToken = (process.env.NOVA_RENDER_GH_TOKEN || process.env.GITHUB_RENDER_TOKEN || "").trim();
     const ghRepo = (process.env.NOVA_RENDER_GH_REPO || process.env.GITHUB_RENDER_REPO || "andreajoa/NOVA").trim();
     const ghRef = (process.env.NOVA_RENDER_GH_REF || process.env.GITHUB_RENDER_REF || "main").trim();
-    const appBase = (
-      process.env.NEXT_PUBLIC_APP_URL ||
-      new URL(req.url).origin ||
-      "https://www.novvideos.online"
-    ).replace(/\/$/, "");
-    const callbackUrl = `${appBase}/api/ad-engine/render/callback`;
+    const downloadUrl = `/api/ad-engine/creatives?id=${encodeURIComponent(creativeId)}&format=html`;
+    if (!/^https:\/\/.+\.html$/.test(htmlUrl)) {
+      return NextResponse.json({
+        mode: "html_only", creativeId, downloadUrl,
+        message: "Rascunho salvo. O armazenamento do vídeo está indisponível. Baixe o HTML ou tente gerar o MP4 novamente. Sua cota foi preservada.",
+      });
+    }
+    // Save before waking the worker. Both scheduled and immediate runs claim jobs atomically.
+    await queryD1(
+      `INSERT INTO ad_render_jobs (id, user_id, creative_id, runner_ref, status, error_message, output_url)
+       VALUES (?, ?, ?, ?, 'queued', ?, ?)`,
+      [jobId, userId, creativeId, "gh-actions-queue", "", htmlUrl],
+    );
+
+    await queryD1(
+      `UPDATE ad_creatives SET status = 'queued', updated_at = datetime('now')
+       WHERE id = ? AND user_id = ?`,
+      [creativeId, userId],
+    );
 
     let dispatched = false;
-    let runnerRef = htmlUrl ? "gh-actions-queue" : "html-export-ready";
-    let dispatchError = "";
-
     if (ghToken && htmlUrl) {
       try {
         const ghRes = await fetch(
@@ -192,52 +202,21 @@ export async function POST(req: Request) {
             },
             body: JSON.stringify({
               ref: ghRef,
-              inputs: {
-                job_id: jobId,
-                creative_id: creativeId,
-                user_id: userId,
-                html_url: htmlUrl,
-                ratio: payload.ratio,
-                callback_url: callbackUrl,
-              },
+              inputs: {},
             }),
             signal: AbortSignal.timeout(10_000),
           },
         );
-        if (ghRes.ok || ghRes.status === 204) {
-          dispatched = true;
-          runnerRef = `gh-actions:${ghRepo}@${ghRef}`;
-        } else {
-          dispatchError = "";
-        }
+        dispatched = ghRes.ok;
       } catch {
-        dispatchError = "";
+        // The scheduled worker can still consume the persisted queue.
       }
     }
 
-    await queryD1(
-      `INSERT INTO ad_render_jobs (id, user_id, creative_id, runner_ref, status, error_message, output_url)
-       VALUES (?, ?, ?, ?, 'queued', ?, ?)`,
-      [jobId, userId, creativeId, runnerRef, dispatchError, htmlUrl],
-    );
-
-    await queryD1(
-      `UPDATE ad_creatives SET status = 'queued', updated_at = datetime('now')
-       WHERE id = ? AND user_id = ?`,
-      [creativeId, userId],
-    );
-
     return NextResponse.json({
-      mode: dispatched ? "dispatched_cloud_mp4" : htmlUrl ? "queued_cloud_mp4" : "queued_html_ready",
-      jobId,
-      creativeId,
-      htmlUrl,
-      downloadUrl: `/api/ad-engine/creatives?id=${encodeURIComponent(creativeId)}&format=html`,
-      message: dispatched
-        ? "Cloud 1080p 30fps MP4 render started — your video will appear in Drafts shortly."
-        : htmlUrl
-          ? "Cloud 1080p 30fps MP4 queued! Our cloud worker picks it up automatically every few minutes. Your standalone HTML bundle is ready to download right now."
-          : "Creative saved — standalone HyperFrames + GSAP HTML bundle is ready for immediate download.",
+      mode: dispatched ? "dispatched_cloud_mp4" : "queued_cloud_mp4",
+      jobId, creativeId, htmlUrl, downloadUrl,
+      message: "MP4 na fila de renderização. Acompanhe o processamento em Rascunhos. O HTML já está disponível para download.",
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to queue render job.";

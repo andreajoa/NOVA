@@ -187,6 +187,7 @@ export default function AdEngineWorkspace() {
         const item = parsed.data as MotionAdPayload;
         setPayload(item);
         setCreativeTitle(item.productTitle.slice(0, 110));
+        window.dispatchEvent(new CustomEvent("nova:preview", { detail: "nova_editor_open" }));
         window.gtag?.("event", "nova_editor_open");
       } catch { /* A stale preview must not block the editor. */ }
     });
@@ -680,11 +681,15 @@ export default function AdEngineWorkspace() {
           <div className="mt-4 rounded-xl border border-[#D7FF00]/40 bg-[#D7FF00]/10 px-4 py-2.5 font-mono text-xs text-[#D7FF00]">
             {shopifyMsg === "not_configured"
               ? "Private Shopify OAuth app is optional — use 1-Click Public Store Catalog Sync in the Products tab right now. "
+              : shopifyMsg === "orders_unavailable"
+                ? "Catálogo importado. A Shopify não confirmou o envio de pedidos pagos. Confira a permissão de leitura de pedidos."
+              : shopifyMsg === "sync_error"
+                ? "A importação do catálogo falhou. Verifique as permissões da loja e reconecte."
               : shopifyMsg
                 ? `Shopify status: ${shopifyMsg.replace(/_/g, " ")}. `
                 : ""}
             {metaMsg === "not_configured"
-              ? "Direct Meta Ads OAuth is pending partner app review — paste or export any Meta Ads Manager CSV in the Fatigue Radar tab right now."
+              ? "Conexão Meta indisponível. Importe o CSV do Gerenciador de Anúncios na aba Fatigue Radar."
               : metaMsg
                 ? `Meta Ads status: ${metaMsg.replace(/_/g, " ")}.`
                 : ""}

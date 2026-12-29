@@ -198,7 +198,7 @@ export async function panelData(opts: { days: number; fresh: boolean }) {
   const [
     clerk, stripe,
     dbUsers, gens, freeUse, stores,
-    kpi, avgDur, bounce, online, daily, sources, campaigns, referrers, countries, cities, devices, oses, browsers, pages, landings, clicks, live, visitors, linked,
+    kpi, avgDur, bounce, online, daily, sources, campaigns, referrers, countries, cities, devices, oses, browsers, pages, landings, clicks, live, visitors, linked, preview,
   ] = await Promise.all([
     settled(cached("clerk", 60_000, opts.fresh, loadClerkUsers), [] as Signup[], errors, "Clerk (cadastros)"),
     settled(cached("stripe", 60_000, opts.fresh, loadStripe), { payments: [], checkouts: [], subscriptions: [] } as Awaited<ReturnType<typeof loadStripe>>, errors, "Stripe (pagamentos)"),
@@ -227,6 +227,7 @@ export async function panelData(opts: { days: number; fresh: boolean }) {
     q(`SELECT ts, vid, uid, ev, path, label, src, ref, city, region, country, dev, br FROM painel_events WHERE ev IN ('pv','click') ORDER BY ts DESC LIMIT 80`),
     q(`SELECT * FROM painel_visitors WHERE last_ts >= ? ORDER BY last_ts DESC LIMIT 400`, [since]),
     q(`SELECT * FROM painel_visitors WHERE uid <> '' ORDER BY first_ts`),
+    q(`SELECT label, COUNT(DISTINCT sid) sessions FROM painel_events WHERE ev='preview' AND ts>=? GROUP BY label`, [since]),
   ])
 
   // ----- join everything per account -----
@@ -306,6 +307,7 @@ export async function panelData(opts: { days: number; fresh: boolean }) {
 
   const sessions = Number(kpi[0]?.sessions || 0)
   return {
+    preview: Object.fromEntries(preview.map(r => [String(r.label), Number(r.sessions)])),
     generatedAt: now, days: opts.days, since, errors, alerts,
     kpis: {
       online: Number(online[0]?.n || 0),

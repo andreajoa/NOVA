@@ -4,7 +4,7 @@ O site de produção usa a branch nexacloud-deploy. O dashboard autenticado fica
 
 ## Verificação
 
-- Execute `npx tsc --noEmit` e `npx tsx --test scripts/ads.test.mjs` com Node 22.13+ ou 24. Os testes usam SQLite em memória, D1 e Meta simulados.
+- Execute `npx tsc --noEmit` e `npm run test:ads` com Node 22.13+ ou 24. Os testes usam SQLite em memória, com respostas simuladas da Meta, Google Ads, Shopify, Clerk e D1. A suíte bloqueia chamadas de rede das rotas testadas. Inclui falhas de autorização, duplicação de pedidos, erros de validação, campanhas pausadas, fila de MP4 e medição da prévia. O painel do proprietário em /painel exibe sessões distintas por etapa.
 - No navegador, abra a página em português e inglês, teste os formatos e clique no exemplo. Teste também com uma página pública de produto. Os eventos GA4 são nova_demo, nova_format, nova_preview_start, nova_preview_ready, nova_preview_error, nova_continue_editor e nova_editor_open. Compare a proporção de visitas que chegam ao editor por dispositivo, idioma e origem. A prévia de exemplo pula o evento de leitura do link.
 - Confira o último build do NexaCloud. Os avisos Missing identificam integrações ainda sem configuração. Configure os valores no projeto nova, sem registrá-los no Git. Preserve o segredo usado para cifrar as conexões.
 - Use uma conta de teste para validar o envio pausado. Nunca ative campanhas para um teste técnico.

@@ -69,12 +69,13 @@ export async function POST(req: Request) {
       const ratio = String(row.ratio || "9:16");
       if (!jobId || !creativeId || !htmlUrl) continue;
 
-      await queryD1(
+      const claim = await queryD1(
         `UPDATE ad_render_jobs
          SET status = 'rendering', runner_ref = 'gh-actions-queue', updated_at = datetime('now')
-         WHERE id = ? AND status = 'queued'`,
+         WHERE id = ? AND status = 'queued' RETURNING id`,
         [jobId],
       );
+      if (!d1Rows(claim).length) continue;
       await queryD1(
         `UPDATE ad_creatives
          SET status = 'rendering', updated_at = datetime('now')

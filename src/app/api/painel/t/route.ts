@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic"
 
 const done = () => new Response(null, { status: 204, headers: { "cache-control": "no-store" } })
 const ID = /^[A-Za-z0-9_-]{8,40}$/
-const EVENTS = new Set(["pv", "end", "click"])
+const EVENTS = new Set(["pv", "end", "click", "preview"])
+const PREVIEW = new Set(["nova_demo","nova_preview_start","nova_preview_ready","nova_preview_error","nova_continue_editor","nova_editor_open"])
 
 export async function POST(req: Request) {
   try {
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     const sid = String(b.sid || "")
     if (!EVENTS.has(ev) || !ID.test(vid) || !ID.test(sid)) return done()
 
+    if (ev === "preview" && !PREVIEW.has(String(b.label))) return done()
     let uid = ""
     try {
       uid = (await auth()).userId || ""
@@ -64,7 +66,7 @@ export async function POST(req: Request) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [crypto.randomUUID(), now, vid, sid, uid, ev, path, clip(b.title, 140), source.ref, newSession ? source.src : "", newSession ? source.med : "",
         newSession ? cmp : "", geo.country, geo.region, geo.city, dev, os, br, lang, ev === "end" ? dur : 0, ev === "end" ? sc : 0,
-        ev === "click" ? clip(b.label, 120) : "", newSession]
+        ev === "click" || ev === "preview" ? clip(b.label, 120) : "", newSession]
     )
 
     // Visitor row: first touch is kept forever; location/device follow the latest visit; uid sticks once known.

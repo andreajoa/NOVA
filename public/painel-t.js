@@ -91,6 +91,9 @@
       send({ ev: "click", path: location.pathname, label: (label || href) + (href && label ? " → " + href.slice(0, 60) : "") }, true);
     }, true);
 
+    window.addEventListener("nova:preview", function (event) {
+      send({ev:"preview", path:location.pathname, label:event.detail}, true);
+    });
     pageview(true);
   } catch (e) {}
 })();

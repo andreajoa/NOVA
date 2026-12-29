@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { safeEqual, signHmacHex } from "@/lib/ad-engine/crypto";
 import { ensureAdEngineSchema, isD1Configured } from "@/lib/ad-engine/schema";
-import { queryD1 } from "@/lib/db";
+import { d1Rows, queryD1 } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -67,22 +67,27 @@ export async function POST(req: Request) {
     await ensureAdEngineSchema();
     const { jobId, creativeId, status, mp4Url, thumbUrl, errorMessage } = parsed.data;
 
-    await queryD1(
+    if (status === "rendered" && !mp4Url) {
+      return NextResponse.json({ error: "Missing MP4 URL" }, { status: 400 });
+    }
+    const updated = await queryD1(
       `UPDATE ad_render_jobs
        SET status = ?, output_url = CASE WHEN ? != '' THEN ? ELSE output_url END,
            error_message = ?, updated_at = datetime('now')
-       WHERE id = ? AND creative_id = ?`,
+       WHERE id = ? AND creative_id = ? RETURNING user_id`,
       [status, mp4Url, mp4Url, errorMessage, jobId, creativeId],
     );
 
+    const owner = d1Rows(updated)[0]?.user_id;
+    if (!owner) return NextResponse.json({ error: "Render job not found" }, { status: 404 });
     await queryD1(
       `UPDATE ad_creatives
        SET status = ?,
            r2_mp4_url = CASE WHEN ? != '' THEN ? ELSE r2_mp4_url END,
            r2_thumb_url = CASE WHEN ? != '' THEN ? ELSE r2_thumb_url END,
            updated_at = datetime('now')
-       WHERE id = ?`,
-      [status, mp4Url, mp4Url, thumbUrl, thumbUrl, creativeId],
+       WHERE id = ? AND user_id = ?`,
+      [status, mp4Url, mp4Url, thumbUrl, thumbUrl, creativeId, owner],
     );
 
     return NextResponse.json({ ok: true, jobId, creativeId, status });

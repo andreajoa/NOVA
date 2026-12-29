@@ -29,8 +29,10 @@ export default function NovaMotionHome({
   const [result, show] = useState<{ domain: string; hooks: GeneratedHook[] }>(),
     [preview, edit] = useState<MotionAdPayload>();
   const [ratio, size] = useState<AspectRatio>("4:5");
-  const track = (name: string) =>
+  const track = (name: string) => {
+    if (name !== "nova_format") window.dispatchEvent(new CustomEvent("nova:preview", { detail: name }));
     window.gtag?.("event", name, { language: pt ? "pt" : "en" });
+  };
   function demo() {
     const headline = t("Sabor de verão.", "A sip of summer.");
     const message = t(

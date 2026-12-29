@@ -119,9 +119,15 @@ function feed(list){if(!list.length)return '<div class="empty">Sem atividade ain
 var R={};
 R.geral=function(d){var k=d.kpis,a=d.alerts.length?'<div class="card alerts mt" style="margin:0 0 12px"><h3>⚠️ Precisa de atenção</h3><ul>'+d.alerts.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>':'';
   var er=d.errors.length?'<div class="card mt" style="margin:0 0 12px;border-color:#5b1d1d"><h3>Fonte com erro</h3>'+d.errors.map(function(x){return '<div class="small">'+esc(x)+'</div>'}).join('')+'</div>':'';
+  var preview=d.preview||{};
   var f=[['Visitantes',k.visitors],['Cadastros',k.signups],['Abriram o checkout',k.checkoutsStarted],['Pagaram',k.checkoutsPaid]],fm=Math.max(1,f[0][1],f[1][1]);
   return a+er+'<div class="grid k4">'+kpi('<span class="live-dot"></span>Online agora',n(k.online),'últimos 5 minutos')+kpi('Visitantes',n(k.visitors),n(k.sessions)+' visitas · '+n(k.pageviews)+' páginas')+kpi('Cadastros no período',n(k.signups),n(k.signupsTotal)+' contas no total')+kpi('Receita no período',money(k.revenue),k.payments+' pagamento(s) · total histórico '+money(k.revenueAll),'acc')+'</div>'+
   '<div class="grid k4 mt">'+kpi('Receita mensal recorrente',money(k.mrr),k.activeSubs+' assinatura(s) ativa(s)')+kpi('Clientes que já pagaram',n(k.payingCustomers),'desde o início')+kpi('Tempo médio por visita',dur(k.avgSessionSec),'saíram sem ver 2ª página: '+k.bounceRate+'%')+kpi('Visitante → cadastro',pct(k.signups,k.visitors),'cadastro → pagou: '+pct(k.checkoutsPaid,k.signups))+'</div>'+
+  '<div class="card mt"><h3>Da prévia ao editor</h3><p class="small dim">Sessões únicas por ação desde a ativação da medição. Uma sessão pode testar o exemplo e o próprio link.</p><div class="grid k4">'+
+    kpi('Links enviados',n(preview.nova_preview_start||0),n(preview.nova_preview_error||0)+' sessões com erro')+
+    kpi('Prévias geradas',n(preview.nova_preview_ready||0),'Com link da loja')+
+    kpi('Exemplo aberto',n(preview.nova_demo||0),'Sem enviar link')+
+    kpi('Editor aberto',n(preview.nova_editor_open||0),n(preview.nova_continue_editor||0)+' sessões clicaram para continuar')+'</div></div>'+
   '<div class="grid k2 mt"><div class="card"><h3>Por dia</h3>'+chart(d.daily)+'</div><div class="card"><h3>Funil do período</h3><div class="funnel">'+f.map(function(s,i){return '<div class="st"><div>'+s[0]+'</div><div><div class="bar" style="width:'+Math.max(1,Math.round(s[1]/fm*100))+'%"></div></div><div class="pct"><b>'+n(s[1])+'</b>'+(i?'<br><span class="small">'+pct(s[1],f[i-1][1])+'</span>':'')+'</div></div>'}).join('')+'</div><p class="small dim">Visitantes contados desde que o contador entrou no ar. Cadastros vêm do login (Clerk); checkout e pagamentos vêm da Stripe.</p></div></div>'+
   '<div class="grid k2 mt"><div class="card"><h3>Ao vivo — últimas ações</h3>'+feed(d.live.slice(0,40))+'</div><div><div class="card"><h3>De onde vieram</h3>'+bars(d.sources.slice(0,8),'visitors',function(x){return esc(x.src||'Direto')+(x.med?' <span class="dim">· '+esc(x.med)+'</span>':'')})+'</div><div class="card mt"><h3>Cidades</h3>'+bars(d.cities.slice(0,8),'visitors',function(x){return place(x)})+'</div></div></div>'};
 

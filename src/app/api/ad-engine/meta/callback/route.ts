@@ -131,7 +131,7 @@ export async function GET(req: Request) {
     }
 
     const res = NextResponse.redirect(`${dashUrl}&meta=connected`);
-    res.cookies.delete("nova_meta_oauth_state");
+    res.cookies.set("nova_meta_oauth_state", "", { path: "/api/ad-engine/meta", maxAge: 0 });
     return res;
   } catch {
     return NextResponse.redirect(`${dashUrl}&meta=oauth_error`);

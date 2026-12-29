@@ -233,10 +233,15 @@ export async function POST(req: Request) {
     ];
     await post("mutate", { mutateOperations: operations, validateOnly: true });
     const response = await post("mutate", { mutateOperations: operations });
-    return Response.json({
-      created:
-        response.mutateOperationResponses?.[1]?.campaignResult?.resourceName,
-    });
+    const created =
+      response.mutateOperationResponses?.[1]?.campaignResult?.resourceName;
+    if (
+      typeof created !== "string" ||
+      !created.startsWith(path + "/campaigns/") ||
+      !/^customers\/\d+\/campaigns\/\d+$/.test(created)
+    )
+      throw Error();
+    return Response.json({ created });
   } catch {
     return Response.json(
       {
