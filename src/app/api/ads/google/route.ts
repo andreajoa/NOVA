@@ -1,3 +1,4 @@
+import { novaOrigin } from "@/lib/ads/origin";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -13,10 +14,6 @@ import {
 const client_id = process.env.GOOGLE_ADS_CLIENT_ID || "",
   client_secret = process.env.GOOGLE_ADS_CLIENT_SECRET || "",
   developer = process.env.GOOGLE_ADS_DEVELOPER_TOKEN || "";
-const origin = (
-  process.env.NEXT_PUBLIC_APP_URL || "https://www.novvideos.online"
-).replace(/\/$/, "");
-const redirect_uri = origin + "/api/ads/google";
 async function token(data: Record<string, string>) {
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -27,6 +24,8 @@ async function token(data: Record<string, string>) {
   return r.json();
 }
 export async function GET(req: Request) {
+  const origin = novaOrigin(req);
+  const redirect_uri = origin + "/api/ads/google";
   const { userId: u } = await auth();
   if (!u || !client_id || !client_secret || !developer)
     return new Response(null, { status: 403 });

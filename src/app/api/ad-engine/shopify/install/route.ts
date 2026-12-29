@@ -1,3 +1,4 @@
+import { novaOrigin } from "@/lib/ads/origin";
 import crypto from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -10,7 +11,7 @@ const SHOP_DOMAIN_RE = /^[a-z0-9][a-z0-9-]{0,61}\.myshopify\.com$/i;
 export async function GET(req: Request) {
   const { userId } = await auth();
   const url = new URL(req.url);
-  const origin = (process.env.NEXT_PUBLIC_APP_URL || url.origin).replace(/\/$/, "");
+  const origin = novaOrigin(req);
 
   if (!userId) {
     return NextResponse.redirect(`${origin}/sign-in?redirect_url=/dashboard/ad-engine`);

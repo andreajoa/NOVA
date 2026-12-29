@@ -1,3 +1,4 @@
+import { novaOrigin } from "@/lib/ads/origin";
 import { auth } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 export async function GET(req: Request) {
   const { userId } = await auth();
   const url = new URL(req.url);
-  const origin = (process.env.NEXT_PUBLIC_APP_URL || url.origin).replace(/\/$/, "");
+  const origin = novaOrigin(req);
   const dashUrl = `${origin}/dashboard/ad-engine?tab=integrations`;
 
   if (!userId) {

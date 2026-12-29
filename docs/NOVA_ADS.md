@@ -11,7 +11,7 @@ O site de produção usa a branch nexacloud-deploy. O dashboard autenticado fica
 
 ## Conexões
 
-Os callbacks usam NEXT_PUBLIC_APP_URL. Cadastre o endereço exato da implantação. Se aceitar conexões nos dois domínios, registre também os endereços com www e confira o retorno OAuth na mesma origem do cookie.
+Em produção, os callbacks mantêm o domínio usado para iniciar a conexão. Registre os três endereços abaixo com e sem www nos respectivos aplicativos. Em outros ambientes configure NEXT_PUBLIC_APP_URL.
 
 - Meta usa META_APP_ID e META_APP_SECRET. Callback em https://novvideos.online/api/ad-engine/meta/callback. O acesso de terceiros depende da aprovação das permissões solicitadas. A criação usa um conjunto com público amplo e país, fora de categorias especiais. WhatsApp e agendamentos medem cliques em links. Compras e cadastros usam pixel. Anúncio, conjunto e campanha começam pausados. Uma falha de transporte com resultado incerto bloqueia repetição. Confira o recurso no Gerenciador antes de reconciliar o ID em nova_ads.state.
 - Google Ads usa GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET e GOOGLE_ADS_DEVELOPER_TOKEN. Callback em https://novvideos.online/api/ads/google. GOOGLE_ADS_VERSION permite ajustar a versão. Para uma conta com acesso direto, consulte os resultados e valide a campanha Search em rascunho. O painel faz consulta manual. O piloto automático é exclusivo da Meta.

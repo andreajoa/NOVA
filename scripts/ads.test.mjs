@@ -157,3 +157,17 @@ test("D1, scoped access, paused campaign, retry, pagination, cooldown and signed
   assert.equal((await rows("SELECT * FROM nova_sales")).length, 1);
   db.close();
 });
+
+test("login and OAuth preserve each NOVA host behind the production proxy", async () => {
+  const { novaOrigin } = await import("../src/lib/ads/origin");
+  for (const host of ["www.novvideos.online", "novvideos.online"]) {
+    const req = new Request("http://localhost:3000/dashboard", {
+      headers: { "x-forwarded-host": host },
+    });
+    assert.equal(novaOrigin(req), "https://" + host);
+    const direct = new Request("https://" + host, {
+      headers: { "x-forwarded-host": "unrelated.example", host },
+    });
+    assert.equal(novaOrigin(direct), "https://" + host);
+  }
+});

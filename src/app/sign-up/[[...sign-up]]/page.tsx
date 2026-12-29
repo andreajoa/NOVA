@@ -1,9 +1,13 @@
 import { SignUp } from '@clerk/nextjs'
 
-export default function SignUpPage() {
+import { headers } from "next/headers";
+import Link from "next/link";
+
+export default async function SignUpPage() {
+  const pt = ((await headers()).get("accept-language") || "pt").startsWith("pt");
   return (
     <main className="flex min-h-[85vh] flex-wrap gap-10 items-center justify-center bg-[#10120f] py-12 px-4">
-      <div className="max-w-sm"><p className="text-[#d6fa56]">NOVA Studio</p><h1 className="font-display text-4xl tracking-tight my-4">Crie sua conta</h1><p>Edite seus anúncios, salve os vídeos e acompanhe suas campanhas.</p></div>
+      <div className="max-w-sm"><Link href="/" className="font-bold text-[#d6fa56]">NOVA ✳</Link><h1 className="font-display text-3xl lg:text-4xl tracking-tight my-3">{pt ? "Crie sua conta" : "Create your account"}</h1><p>{pt ? "Edite seus anúncios, salve os vídeos e acompanhe suas campanhas." : "Edit ads, save videos and track your campaigns."}</p></div>
       <SignUp fallbackRedirectUrl="/dashboard" />
     </main>
   )

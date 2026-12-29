@@ -1,3 +1,4 @@
+import { novaOrigin } from "@/lib/ads/origin";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
@@ -48,9 +49,7 @@ const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
   if (!isPublicRoute(req)) {
     // Keep the editor and checkout return path on the same origin as the preview.
     if (/^\/(dashboard|checkout)(\/|$)/.test(req.nextUrl.pathname) && !(await auth()).userId) {
-      const host = [req.headers.get("x-forwarded-host"), req.headers.get("host"), req.nextUrl.host]
-        .find((value) => value === "www.novvideos.online" || value === "novvideos.online");
-      const base = host ? `https://${host}` : process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+      const base = novaOrigin(req);
       const login = new URL("/sign-in", base);
       const target = new URL(base);
       target.pathname = req.nextUrl.pathname;

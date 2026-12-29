@@ -1,3 +1,4 @@
+import { novaOrigin } from "@/lib/ads/origin";
 import crypto from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -7,7 +8,7 @@ export const runtime = "nodejs";
 
 export async function GET(req: Request) {
   const { userId } = await auth();
-  const origin = (process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin).replace(/\/$/, "");
+  const origin = novaOrigin(req);
   if (!userId) {
     return NextResponse.redirect(`${origin}/sign-in?redirect_url=/dashboard/ad-engine`);
   }

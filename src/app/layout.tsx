@@ -1,4 +1,4 @@
-import { ClerkProvider } from "@clerk/nextjs";
+import NovaAuth from "@/components/NovaAuth";
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
+    <NovaAuth>
       <html
         lang="en"
         className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}
@@ -48,6 +48,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Script src="/painel-t.js" strategy="afterInteractive" />
         </body>
       </html>
-    </ClerkProvider>
+    </NovaAuth>
   );
 }
