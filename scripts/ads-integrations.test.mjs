@@ -454,3 +454,53 @@ test("Preview tracker counts distinct sessions, respects DNT and ignores arbitra
   );
   assert.deepEqual(unexpected, []);
 });
+
+test("All 14 checkout combinations match the displayed USD totals and return host", async () => {
+  const { planTotalUsd } = require("../src/lib/ad-engine/plans.ts");
+  const stripe = require.resolve("stripe");
+  let submitted;
+  require.cache[stripe] = {
+    id: stripe,
+    filename: stripe,
+    loaded: true,
+    exports: class Stripe {
+      checkout = {
+        sessions: {
+          create: async (data) => {
+            submitted = data;
+            return { client_secret: "mock" };
+          },
+        },
+      };
+    },
+  };
+  process.env.STRIPE_SECRET_KEY = "mock";
+  process.env.NEXT_PUBLIC_APP_URL = "https://novvideos.online";
+  const checkout = load("checkout/plans/session");
+  const ids = new Set();
+  for (const [plan, amounts] of Object.entries({
+    basic: [7, 60],
+    plus: [49, 408],
+    ultra: [129, 1068],
+    business: [89, 744],
+    ad_starter: [99, 990],
+    ad_growth: [249, 2490],
+    ad_scale: [499, 4990],
+  })) {
+    for (const [index, billing] of ["monthly", "annual"].entries()) {
+      assert.equal(planTotalUsd(plan, billing), amounts[index]);
+      const res = await checkout.POST(
+        new Request(base + "/api/checkout/plans/session", {
+          method: "POST",
+          body: JSON.stringify({ plan, billing }),
+        }),
+      );
+      assert.equal(res.status, 200);
+      assert.equal(new URL(submitted.return_url).origin, base);
+      assert.deepEqual(submitted.metadata, { plan, billing, userId: "a" });
+      ids.add(submitted.line_items[0].price);
+    }
+  }
+  assert.equal(ids.size, 14);
+  assert.equal(planTotalUsd("invalid", "monthly"), undefined);
+});

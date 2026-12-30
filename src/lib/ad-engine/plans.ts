@@ -99,4 +99,12 @@ export const LEGACY_STUDIO_PLANS = [
   { id: "basic", name: "Creator Basic", monthlyUsd: 7, annualMonthlyUsd: 5, credits: "70 credits/mo", note: "Legacy generative studio access" },
   { id: "plus", name: "Creator Plus", monthlyUsd: 49, annualMonthlyUsd: 34, credits: "500 credits/mo", note: "Legacy generative studio + image models" },
   { id: "ultra", name: "Creator Ultra", monthlyUsd: 129, annualMonthlyUsd: 89, credits: "3,000 credits/mo", note: "Legacy unlimited image + high-volume video" },
+  { id: "business", name: "Creator Business", monthlyUsd: 89, annualMonthlyUsd: 62, credits: "3.000 créditos/mês", note: "Creator Business" },
 ];
+
+export function planTotalUsd(id: string, billing: string) {
+  const plan = [...AD_ENGINE_PLANS, ...LEGACY_STUDIO_PLANS].find(p => p.id === id);
+  if (!plan || !["monthly", "annual"].includes(billing)) return undefined;
+  if (billing === "monthly") return plan.monthlyUsd;
+  return "annualTotalUsd" in plan ? plan.annualTotalUsd : plan.annualMonthlyUsd * 12;
+}

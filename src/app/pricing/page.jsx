@@ -1,22 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { AD_ENGINE_PLANS, LEGACY_STUDIO_PLANS } from "@/lib/ad-engine/plans";
+import {
+  AD_ENGINE_PLANS,
+  LEGACY_STUDIO_PLANS,
+  planTotalUsd,
+} from "@/lib/ad-engine/plans";
 export default function Pricing() {
   const [annual, bill] = useState(false),
     [studio, toggle] = useState(false);
-  const plans = studio
-    ? [
-        ...LEGACY_STUDIO_PLANS,
-        {
-          id: "business",
-          name: "Creator Business",
-          monthlyUsd: 89,
-          annualMonthlyUsd: 62,
-          credits: "3.000 créditos/mês",
-        },
-      ]
-    : AD_ENGINE_PLANS;
+  const plans = studio ? LEGACY_STUDIO_PLANS : AD_ENGINE_PLANS;
   return (
     <main className="min-h-screen bg-[#10120f] px-5 py-14">
       <div className="max-w-6xl mx-auto">
@@ -55,9 +48,7 @@ export default function Pricing() {
           }
         >
           {plans.map((p) => {
-            const price = annual
-              ? p.annualTotalUsd || p.annualMonthlyUsd * 12
-              : p.monthlyUsd;
+            const price = planTotalUsd(p.id, annual ? "annual" : "monthly");
             return (
               <article
                 key={p.id}

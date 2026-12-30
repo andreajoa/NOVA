@@ -1,3 +1,4 @@
+import { novaOrigin } from "@/lib/ads/origin";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { auth } from "@clerk/nextjs/server";
@@ -60,11 +61,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Invalid plan: ${key}` }, { status: 400 });
     }
 
-    const appUrl = (
-      process.env.NEXT_PUBLIC_APP_URL ||
-      new URL(req.url).origin ||
-      "https://www.novvideos.online"
-    ).replace(/\/$/, "");
+    const appUrl = novaOrigin(req);
     const returnPath = isAdPlan
       ? "/dashboard/ad-engine?subscribed=true"
       : "/dashboard?subscribed=true";
