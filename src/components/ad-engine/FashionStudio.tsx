@@ -15,7 +15,13 @@ const directions = {
   commercial:
     "Detalhe da costura, abertura para a ação, tecido em câmera lenta e plano final aberto.",
 };
-type Job = { id?: string; state: string; url?: string; cost?: number };
+type Job = {
+  id?: string;
+  state: string;
+  url?: string;
+  cost?: number;
+  reason?: string;
+};
 const field =
   "mt-1 block w-full rounded-xl bg-black border border-white/20 p-3 text-white";
 const api = "/api/ad-engine/fashion";
@@ -264,7 +270,10 @@ export default function FashionStudio({
           </p>
         )}
         {job.state === "failed" && (
-          <p>A geração falhou. Os créditos foram devolvidos.</p>
+          <p>
+            {job.reason || "A geração falhou."} Os {job.cost} créditos foram
+            devolvidos.
+          </p>
         )}
         {message && <p>{message}</p>}
         {job.url && (

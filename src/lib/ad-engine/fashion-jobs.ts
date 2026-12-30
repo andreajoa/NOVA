@@ -46,8 +46,51 @@ const find = async (owner: string, id: string) =>
   (
     await rows("SELECT * FROM nova_fashion WHERE id=? AND owner=?", id, owner)
   )[0];
+const reasons: Record<string, string> = {
+  provider_balance:
+    "O serviço de vídeo da NOVA está sem saldo. A equipe precisa regularizar o serviço.",
+  provider_access: "A NOVA não conseguiu autorização do serviço de vídeo.",
+  limited: "O serviço de vídeo está no limite de pedidos. Tente mais tarde.",
+  reference: "Confira se as fotos abrem publicamente e se o formato é aceito.",
+  moderation:
+    "O serviço de vídeo recusou o conteúdo. Revise as referências e a descrição.",
+  invalid: "O gerador recusou os parâmetros deste vídeo.",
+  unavailable: "O serviço de vídeo está temporariamente indisponível.",
+  interrupted: "A NOVA não conseguiu confirmar o envio do pedido.",
+  output: "O gerador não entregou um MP4 válido.",
+};
+export function classifyFailure(status: number, body: string) {
+  if (
+    status === 402 ||
+    /exhausted balance|insufficient (funds|credits|balance)|out of credits|balance is depleted|top up your balance/i.test(
+      body,
+    )
+  )
+    return "provider_balance";
+  if (status === 429) return "limited";
+  if (/content.policy|safety.check|moderation|sensitive.content/i.test(body))
+    return "moderation";
+  if (status === 401 || status === 403) return "provider_access";
+  if (
+    /image.*(invalid|failed|download)|failed to (fetch|download)|invalid.image/i.test(
+      body,
+    )
+  )
+    return "reference";
+  if (status === 400 || status === 422) return "invalid";
+  return "unavailable";
+}
 const view = (job: Record<string, unknown>) =>
-  Response.json({ id: job.id, state: job.state, url: job.url, cost: job.cost });
+  Response.json({
+    id: job.id,
+    state: job.state,
+    url: job.url,
+    cost: job.cost,
+    reason:
+      job.state === "failed"
+        ? reasons[JSON.parse(String(job.spec)).failure]
+        : undefined,
+  });
 const provider = (url: string, body?: unknown) =>
   fetch(url, {
     method: body ? "POST" : "GET",
@@ -60,9 +103,16 @@ const provider = (url: string, body?: unknown) =>
     cache: "no-store",
     signal: AbortSignal.timeout(20000),
   });
-async function refund(owner: string, id: string) {
+async function refund(
+  owner: string,
+  id: string,
+  failure = "output",
+  status = 0,
+) {
   await rows(
-    "UPDATE nova_fashion SET state='failed' WHERE owner=? AND id=? AND state IN ('queued','sending')",
+    "UPDATE nova_fashion SET state='failed',spec=json_set(spec,'$.failure',?,'$.providerStatus',?) WHERE owner=? AND id=? AND state IN ('queued','sending')",
+    failure,
+    status,
     owner,
     id,
   );
@@ -122,10 +172,16 @@ export async function submitFashion(req: Request) {
   }
   try {
     const response = await provider(endpoint, fashionInput(r));
-    if (!response.ok) return refund(owner, r.id);
+    if (!response.ok)
+      return refund(
+        owner,
+        r.id,
+        classifyFailure(response.status, await response.text()),
+        response.status,
+      );
     const { request_id } = await response.json();
     if (!/^[a-zA-Z0-9_-]{5,150}$/.test(request_id || ""))
-      return refund(owner, r.id);
+      return refund(owner, r.id, "interrupted");
     await rows(
       "UPDATE nova_fashion SET remote=?,state='queued' WHERE id=? AND owner=? AND state='sending'",
       request_id,
@@ -134,7 +190,7 @@ export async function submitFashion(req: Request) {
     );
     return view(await find(owner, r.id));
   } catch {
-    return refund(owner, r.id);
+    return refund(owner, r.id, "interrupted");
   }
 }
 async function finish(job: Record<string, unknown>) {
@@ -144,10 +200,22 @@ async function finish(job: Record<string, unknown>) {
   const status = await provider(base + "/status");
   if (!status.ok) return;
   const info = await status.json();
-  if (info.status === "FAILED" || info.error) return refund(owner, id);
+  if (info.status === "FAILED" || info.error)
+    return refund(
+      owner,
+      id,
+      classifyFailure(422, JSON.stringify(info.error ?? "")),
+      status.status,
+    );
   if (info.status !== "COMPLETED") return;
   const res = await provider(base);
-  if ([400, 422].includes(res.status)) return refund(owner, id);
+  if ([400, 401, 402, 403, 422].includes(res.status))
+    return refund(
+      owner,
+      id,
+      classifyFailure(res.status, await res.text()),
+      res.status,
+    );
   if (!res.ok) return;
   const file = (await res.json()).video?.url;
   if (!file) return refund(owner, id);

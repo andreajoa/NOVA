@@ -43,6 +43,11 @@ globalThis.fetch = async (url, init) => {
   if (hostname === "cdn.fal.media") return new Response("0000ftypmock");
   assert.equal(hostname, "queue.fal.run");
   if (init.method === "POST") {
+    if (status === "NO_BALANCE")
+      return Response.json(
+        { detail: "User is locked. Reason: Exhausted balance. private data" },
+        { status: 403 },
+      );
     submits++;
     const input = JSON.parse(init.body);
     assert.equal(input.reference_image_urls.length, 2);
@@ -118,21 +123,45 @@ test("fashion background completion creates one paused draft and survives reload
   assert.equal(balance(), 260);
   assert.equal(submits, 2);
 });
-test("Luma uses live product handling in commercial and UGC with no clothing direction",()=>{
- const {fashionInput,fashionSchema}=require("../src/lib/ad-engine/fashion.ts")
- const {kindFor,scenes}=require("../src/lib/ad-engine/product-scene.ts")
- for(const mode of ["commercial","ugc"]){
- const product={...body.product,productTitle:"Luma Lime"}
- const data=fashionSchema.parse({...body,id:randomUUID(),mode,product,scene:scenes.can})
- const input=fashionInput(data)
- assert.equal(kindFor(product.productTitle),"can")
- assert.match(input.prompt,/ring tab/)
- assert.match(input.prompt,/liquid level rises/)
- assert.doesNotMatch(input.prompt,/garment|wardrobe|wearer/)
- assert.deepEqual(input.reference_image_urls,body.photos)
- assert.equal(input.resolution,"480p")
- assert.match(input.prompt,mode==="commercial"?/Cinematic product/:/handheld smartphone/)
- }
- assert.equal(kindFor("Vestido de verão"),"fashion")
- assert.equal(kindFor("Fone sem fio"),"product")
-})
+test("Luma uses live product handling in commercial and UGC with no clothing direction", () => {
+  const {
+    fashionInput,
+    fashionSchema,
+  } = require("../src/lib/ad-engine/fashion.ts");
+  const { kindFor, scenes } = require("../src/lib/ad-engine/product-scene.ts");
+  for (const mode of ["commercial", "ugc"]) {
+    const product = { ...body.product, productTitle: "Luma Lime" };
+    const data = fashionSchema.parse({
+      ...body,
+      id: randomUUID(),
+      mode,
+      product,
+      scene: scenes.can,
+    });
+    const input = fashionInput(data);
+    assert.equal(kindFor(product.productTitle), "can");
+    assert.match(input.prompt, /ring tab/);
+    assert.match(input.prompt, /liquid level rises/);
+    assert.doesNotMatch(input.prompt, /garment|wardrobe|wearer/);
+    assert.deepEqual(input.reference_image_urls, body.photos);
+    assert.equal(input.resolution, "480p");
+    assert.match(
+      input.prompt,
+      mode === "commercial" ? /Cinematic product/ : /handheld smartphone/,
+    );
+  }
+  assert.equal(kindFor("Vestido de verão"), "fashion");
+  assert.equal(kindFor("Fone sem fio"), "product");
+});
+
+test("provider balance failure is sanitized, refunded and visible after reload", async () => {
+  status = "NO_BALANCE";
+  const before = balance();
+  const id = randomUUID();
+  const result = await (await post(id)).json();
+  assert.equal(result.state, "failed");
+  assert.match(result.reason, /sem saldo/);
+  assert.doesNotMatch(JSON.stringify(result), /private data/);
+  assert.equal((await read()).reason, result.reason);
+  assert.equal(balance(), before);
+});
