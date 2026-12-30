@@ -16,6 +16,7 @@ const directions = {
     "Detalhe da costura, abertura para a ação, tecido em câmera lenta e plano final aberto.",
 };
 type Job = {
+  available?: boolean;
   id?: string;
   state: string;
   url?: string;
@@ -126,6 +127,12 @@ export default function FashionStudio({
     <section className="grid gap-6 text-sm md:grid-cols-2">
       <div className="space-y-4 rounded-3xl border border-white/10 bg-[#0A0B0A] p-5">
         <h2 className="text-xl font-semibold">{product.productTitle}</h2>
+        {job.available === false && (
+          <p role="status" className="text-amber-200">
+            Geração de cenas temporariamente indisponível para esta conta.
+            Nenhum crédito será descontado.
+          </p>
+        )}
         {mode !== "look" && (
           <label className="block">
             O que será demonstrado?
@@ -252,7 +259,11 @@ export default function FashionStudio({
         <button
           type="button"
           disabled={
-            busy || !rights || !photos.length || scene.trim().length < 3
+            job.available === false ||
+            busy ||
+            !rights ||
+            !photos.length ||
+            scene.trim().length < 3
           }
           onClick={generate}
           className="w-full rounded-xl bg-[#D7FF00] p-3 font-bold text-black disabled:opacity-40"

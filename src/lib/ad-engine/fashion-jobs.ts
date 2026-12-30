@@ -1,3 +1,4 @@
+import { qwenRequest, videoBackend, type VideoBackend } from "./qwen-video";
 import { creditsPerSecond } from "./product-scene";
 import { auth } from "@clerk/nextjs/server";
 import { ensureUserGenerationAccount } from "@/lib/db";
@@ -9,7 +10,6 @@ import { assertPublicHostnameDns } from "@/lib/ad-engine/ssrf";
 const error = (message: string, status = 400) =>
   Response.json({ error: message }, { status });
 const ready = () =>
-  (process.env.FAL_KEY || process.env.FAL_API_KEY) &&
   (process.env.R2_ENDPOINT ||
     process.env.NOVA_CF_R2_ENDPOINT ||
     process.env.CLOUDFLARE_R2_ENDPOINT) &&
@@ -80,8 +80,9 @@ export function classifyFailure(status: number, body: string) {
   if (status === 400 || status === 422) return "invalid";
   return "unavailable";
 }
-const view = (job: Record<string, unknown>) =>
+const view = (job: Record<string, unknown>, available?: boolean) =>
   Response.json({
+    available,
     id: job.id,
     state: job.state,
     url: job.url,
@@ -126,7 +127,8 @@ export async function submitFashion(req: Request) {
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return error("Pedido inválido.", 403);
-  if (!ready())
+  const backend = await videoBackend(owner);
+  if (!backend || !ready())
     return error("Geração indisponível. Nenhum crédito reservado.", 503);
   const parsed = fashionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
@@ -157,7 +159,7 @@ export async function submitFashion(req: Request) {
       owner,
       wallet.id,
       cost,
-      JSON.stringify(r),
+      JSON.stringify({ ...r, backend }),
       owner,
     );
     if (!inserted.length)
@@ -171,7 +173,10 @@ export async function submitFashion(req: Request) {
     throw e;
   }
   try {
-    const response = await provider(endpoint, fashionInput(r));
+    const response =
+      backend === "fal"
+        ? await provider(endpoint, fashionInput(r))
+        : await qwenRequest(backend, r);
     if (!response.ok)
       return refund(
         owner,
@@ -179,7 +184,9 @@ export async function submitFashion(req: Request) {
         classifyFailure(response.status, await response.text()),
         response.status,
       );
-    const { request_id } = await response.json();
+    const data = await response.json();
+    const request_id =
+      backend === "fal" ? data.request_id : data.output?.task_id;
     if (!/^[a-zA-Z0-9_-]{5,150}$/.test(request_id || ""))
       return refund(owner, r.id, "interrupted");
     await rows(
@@ -196,31 +203,68 @@ export async function submitFashion(req: Request) {
 async function finish(job: Record<string, unknown>) {
   const owner = String(job.owner),
     id = String(job.id);
-  const base = "https://queue.fal.run/alibaba/happy-wan/requests/" + job.remote;
-  const status = await provider(base + "/status");
-  if (!status.ok) return;
-  const info = await status.json();
-  if (info.status === "FAILED" || info.error)
-    return refund(
-      owner,
-      id,
-      classifyFailure(422, JSON.stringify(info.error ?? "")),
-      status.status,
-    );
-  if (info.status !== "COMPLETED") return;
-  const res = await provider(base);
-  if ([400, 401, 402, 403, 422].includes(res.status))
-    return refund(
-      owner,
-      id,
-      classifyFailure(res.status, await res.text()),
-      res.status,
-    );
-  if (!res.ok) return;
-  const file = (await res.json()).video?.url;
+  const backend: VideoBackend = JSON.parse(String(job.spec)).backend ?? "fal";
+  let file: string | undefined;
+  if (backend !== "fal") {
+    const response = await qwenRequest(backend, String(job.remote));
+    if (!response.ok) {
+      if ([400, 401, 402, 403, 404, 422].includes(response.status))
+        return refund(
+          owner,
+          id,
+          classifyFailure(response.status, await response.text()),
+          response.status,
+        );
+      return;
+    }
+    const { output } = await response.json();
+    if (["FAILED", "CANCELED", "UNKNOWN"].includes(output?.task_status))
+      return refund(
+        owner,
+        id,
+        classifyFailure(422, JSON.stringify(output)),
+        response.status,
+      );
+    if (output?.task_status !== "SUCCEEDED") return;
+    file = output.video_url;
+  } else {
+    const base =
+      "https://queue.fal.run/alibaba/happy-wan/requests/" + job.remote;
+    const status = await provider(base + "/status");
+    if (!status.ok) return;
+    const info = await status.json();
+    if (info.status === "FAILED" || info.error)
+      return refund(
+        owner,
+        id,
+        classifyFailure(422, JSON.stringify(info.error ?? "")),
+        status.status,
+      );
+    if (info.status !== "COMPLETED") return;
+    const res = await provider(base);
+    if ([400, 401, 402, 403, 422].includes(res.status))
+      return refund(
+        owner,
+        id,
+        classifyFailure(res.status, await res.text()),
+        res.status,
+      );
+    if (!res.ok) return;
+    file = (await res.json()).video?.url;
+  }
   if (!file) return refund(owner, id);
   const url = new URL(file);
-  if (url.protocol !== "https:" || !/(^|\.)fal\.media$/.test(url.hostname))
+  const allowed =
+    backend === "fal"
+      ? /(^|\.)fal\.media$/
+      : /(^|\.)(aliyuncs\.com|qwencloudapi\.com|alicdn\.com|alcasset\.com)$/;
+  if (
+    url.protocol !== "https:" ||
+    url.port ||
+    url.username ||
+    url.password ||
+    !allowed.test(url.hostname)
+  )
     return refund(owner, id);
   const media = await fetch(url, {
     redirect: "error",
@@ -288,10 +332,11 @@ export async function readFashion(req: Request) {
           owner,
         )
       )[0];
-  if (!job) return Response.json({ state: "idle" });
+  const available = Boolean(ready() && (await videoBackend(owner)));
+  if (!job) return Response.json({ state: "idle", available });
   if (job.state === "queued" || job.state === "sending") {
     await advance(job);
-    return view(await find(owner, String(job.id)));
+    return view(await find(owner, String(job.id)), available);
   }
-  return view(job);
+  return view(job, available);
 }

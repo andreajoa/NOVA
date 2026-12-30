@@ -24,3 +24,12 @@ Em produção, os callbacks mantêm o domínio usado para iniciar a conexão. Re
 O cron autenticado por CRON_SECRET roda no minuto 42 de cada hora e atende até 12 contas por execução em rodízio. O relatório da Meta considera sete dias e até 2.500 anúncios por conta. A rotina usa a mesma moeda da conta, sem conversões. Somente campanhas criadas pela NOVA e configuradas para automação podem receber alterações. Para interromper a gestão, use Voltar ao manual. Para parar a veiculação, use Pausar na Meta e confirme no Gerenciador.
 
 No modo assistido, a ação exige nova avaliação e aprovação da mesma recomendação. No automático, após o gasto mínimo, ROAS abaixo da metade da meta sugere pausa. Abaixo da meta reduz em até 10% até o orçamento inicial. Três compras e ROAS de pelo menos 120% da meta permitem alta de até 10%. Existe intervalo mínimo de 24 horas entre ajustes de orçamento. A referência mensal é por campanha. Se o gasto reportado somado a um dia exceder essa referência, a ação é pausar. Atrasos de métricas e indisponibilidade das APIs podem causar gastos superiores. Configure também os limites no gerenciador da plataforma. A distribuição entre variações do mesmo conjunto cabe à Meta.
+
+## Cenas com HappyWan
+
+A partir de 30/12/2026 a seleção da API de vídeo é explícita. A NOVA valida a configuração antes de reservar créditos. Sem configuração, o editor informa indisponibilidade. Não há troca automática de provedor.
+
+- Para o teste pessoal do assinante, configure NOVA_VIDEO_PROVIDER=qwen-plan, NOVA_QWEN_SUBSCRIBER_ID com o ID Clerk da conta administrativa do assinante e NOVA_QWEN_VIDEO_KEY com uma chave dedicada do Token Plan. O servidor exige a coincidência de titular e a função admin.
+- Para uso comercial com cobrança separada e autorização do responsável, NOVA_VIDEO_PROVIDER=qwen-cloud usa NOVA_QWEN_VIDEO_KEY do workspace de Singapura. A alternativa fal requer NOVA_VIDEO_PROVIDER=fal e FAL_KEY. Não habilitar cobrança por uso sem autorização do André.
+- Não inserir sessões, cookies ou senhas do Qwen Chat. Os créditos de vídeo do chat não foram validados como saldo de API. Credenciais ficam nas variáveis privadas do NexaCloud.
+- Testar pelo editor autenticado da NOVA. Conferir ação física, continuidade da embalagem ou roupa e MP4 em rascunhos. Não substituir o vídeo por uma animação de fotos.

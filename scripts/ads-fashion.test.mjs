@@ -17,6 +17,7 @@ Object.assign(process.env, {
   NOVA_CF_D1_DATABASE_ID: "fake",
   NOVA_CF_API_TOKEN: "mock",
   FAL_KEY: "mock",
+  NOVA_VIDEO_PROVIDER: "fal",
   R2_ENDPOINT: "mock",
   R2_PUBLIC_URL: "mock",
   R2_BUCKET: "mock",
@@ -27,7 +28,7 @@ const { POST, GET } = require("../src/app/api/ad-engine/fashion/route.ts");
 const { drainFashion } = require("../src/lib/ad-engine/fashion-jobs.ts");
 const db = new DatabaseSync(":memory:");
 db.exec(
-  "CREATE TABLE users(id TEXT PRIMARY KEY,clerk_id TEXT,plan TEXT,credits INTEGER,image_gens_used INTEGER); INSERT INTO users VALUES('w','one','plus',500,0)",
+  "CREATE TABLE users(id TEXT PRIMARY KEY,clerk_id TEXT,plan TEXT,role TEXT,credits INTEGER,image_gens_used INTEGER); INSERT INTO users VALUES('w','one','plus','admin',500,0)",
 );
 const balance = () => db.prepare("SELECT credits FROM users").get().credits;
 let submits = 0,
@@ -40,6 +41,28 @@ globalThis.fetch = async (url, init) => {
       result: [{ results: db.prepare(sql).all(...params) }],
     });
   }
+  if (hostname === "token-plan.maas.qwencloudapi.com") {
+    assert.equal(init.headers.Authorization, "Bearer sk-sp-test");
+    if (init.method === "POST") {
+      assert.equal(init.headers["X-DashScope-Async"], "enable");
+      const body = JSON.parse(init.body);
+      assert.equal(body.model, "happywan");
+      assert.equal(body.input.media[0].type, "reference_image");
+      assert.equal(body.parameters.duration, 10);
+      assert.equal(body.parameters.resolution, "480P");
+      return Response.json({
+        output: { task_id: "qwen-test-id", task_status: "PENDING" },
+      });
+    }
+    assert.equal(pathname, "/api/v1/tasks/qwen-test-id");
+    return Response.json({
+      output: {
+        task_status: "SUCCEEDED",
+        video_url: "https://test.aliyuncs.com/demo.mp4",
+      },
+    });
+  }
+  if (hostname === "test.aliyuncs.com") return new Response("0000ftypmock");
   if (hostname === "cdn.fal.media") return new Response("0000ftypmock");
   assert.equal(hostname, "queue.fal.run");
   if (init.method === "POST") {
@@ -164,4 +187,20 @@ test("provider balance failure is sanitized, refunded and visible after reload",
   assert.doesNotMatch(JSON.stringify(result), /private data/);
   assert.equal((await read()).reason, result.reason);
   assert.equal(balance(), before);
+});
+
+test("Qwen plan binds to subscriber, polls original job and never falls back to fal", async () => {
+  process.env.NOVA_VIDEO_PROVIDER = "qwen-plan";
+  process.env.NOVA_QWEN_VIDEO_KEY = "sk-sp-test";
+  process.env.NOVA_QWEN_SUBSCRIBER_ID = "other";
+  const before = balance();
+  const id = randomUUID();
+  assert.equal((await post(id)).status, 503);
+  assert.equal(balance(), before);
+  process.env.NOVA_QWEN_SUBSCRIBER_ID = "one";
+  const submitted = await (await post(id)).json();
+  assert.equal(submitted.state, "queued");
+  assert.equal((await read()).state, "done");
+  assert.equal(balance(), before - 240);
+  assert.equal(submits, 2);
 });
