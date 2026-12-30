@@ -1,85 +1,37 @@
 import { novaOrigin } from "@/lib/ads/origin";
-import { NextResponse } from "next/server";
+import { intro, renewal } from "@/lib/ads/offer";
+import { d1Rows, queryD1 } from "@/lib/d1";
 import Stripe from "stripe";
 import { auth } from "@clerk/nextjs/server";
 
-const LEGACY_PRICE_MAP: Record<string, string> = {
-  basic_monthly:    "price_1TTbBXPsIezuzlaECvxgoy59",
-  basic_annual:     "price_1TTbElPsIezuzlaEdfyVUJw7",
-  plus_monthly:     "price_1TTbORPsIezuzlaEwyo0LYhF",
-  plus_annual:      "price_1TTbQHPsIezuzlaE7gXw5TEb",
-  ultra_monthly:    "price_1TTbVuPsIezuzlaEiJP3ukGR",
-  ultra_annual:     "price_1TTbbDPsIezuzlaESnMNcqne",
-  business_monthly: "price_1TTbkxPsIezuzlaEysolpSAz",
-  business_annual:  "price_1TTbirPsIezuzlaECJ38sSiO",
-};
-
-function resolvePriceId(key: string): { priceId: string | undefined; isAdPlan: boolean } {
-  const adEnvMap: Record<string, string | undefined> = {
-    ad_starter_monthly: process.env.STRIPE_PRICE_AD_STARTER_MONTHLY?.trim() || "price_1UkONbPsIezuzlaE3hdQJrg8",
-    ad_starter_annual:  process.env.STRIPE_PRICE_AD_STARTER_ANNUAL?.trim() || "price_1UkONcPsIezuzlaEf0xey30V",
-    ad_growth_monthly:  process.env.STRIPE_PRICE_AD_GROWTH_MONTHLY?.trim() || "price_1UkONdPsIezuzlaEfNM9Ys4M",
-    ad_growth_annual:   process.env.STRIPE_PRICE_AD_GROWTH_ANNUAL?.trim() || "price_1UkONdPsIezuzlaEKsJl4eRm",
-    ad_scale_monthly:   process.env.STRIPE_PRICE_AD_SCALE_MONTHLY?.trim() || "price_1UkONfPsIezuzlaE2FC7zSHK",
-    ad_scale_annual:    process.env.STRIPE_PRICE_AD_SCALE_ANNUAL?.trim() || "price_1UkONgPsIezuzlaE4k3fKdhB",
-  };
-
-  if (key in adEnvMap) {
-    return { priceId: adEnvMap[key] || undefined, isAdPlan: true };
-  }
-  return { priceId: LEGACY_PRICE_MAP[key], isAdPlan: false };
-}
-
 export async function POST(req: Request) {
-  const stripeSecret = process.env.STRIPE_SECRET_KEY;
-  if (!stripeSecret) {
-    return NextResponse.json({ error: "Stripe is not configured." }, { status: 503 });
-  }
-  const stripe = new Stripe(stripeSecret);
-
+  const { userId } = await auth();
+  if (!userId) return new Response(null, {status:401});
+  const body = await req.json().catch(() => null);
+  const offer = intro(body?.billing);
+  if (body?.plan !== "nova_ads" || !offer) return Response.json({error:"Oferta indisponível."},{status:410});
+  const secret = process.env.STRIPE_SECRET_KEY;
+  if (!secret || process.env.NOVA_ADS_CHECKOUT !== "enabled")
+    return Response.json({error:"Vendas ainda fechadas."},{status:503});
   try {
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = (await req.json()) as { plan?: string; billing?: string };
-    const plan = String(body.plan || "").trim();
-    const billing = String(body.billing || "").trim();
-    const key = `${plan}_${billing}`;
-    const { priceId, isAdPlan } = resolvePriceId(key);
-
-    if (!priceId) {
-      if (isAdPlan) {
-        return NextResponse.json(
-          {
-            error: `Motion Ad Engine Stripe price (${key}) is not activated yet. Configure STRIPE_PRICE_${key.toUpperCase()} in NexaCloud environment variables or choose a Legacy Creator Studio plan below.`,
-          },
-          { status: 400 },
-        );
-      }
-      return NextResponse.json({ error: `Invalid plan: ${key}` }, { status: 400 });
-    }
-
-    const appUrl = novaOrigin(req);
-    const returnPath = isAdPlan
-      ? "/dashboard/ad-engine?subscribed=true"
-      : "/dashboard?subscribed=true";
-
+    const existing = d1Rows(await queryD1(
+      "SELECT stripe_subscription_id FROM users WHERE clerk_id=? AND stripe_subscription_id IS NOT NULL AND subscription_status IN ('active','trialing','past_due','unpaid') LIMIT 1",[userId]));
+    if (existing.length) return Response.json({error:"Já existe uma assinatura."},{status:409});
+    const metadata = {userId, plan:"nova_ads", billing:"monthly", intro:body.billing};
+    const stripe = new Stripe(secret);
+    // The one-time item is due immediately. Only the recurring item is deferred.
     const session = await stripe.checkout.sessions.create({
-      ui_mode: "embedded_page",
-      line_items: [{ price: priceId, quantity: 1 }],
-      mode: "subscription",
-      client_reference_id: userId,
-      subscription_data: { metadata: { userId, plan, billing } },
-      return_url: `${appUrl}${returnPath}`,
-      metadata: { userId, plan, billing },
-    });
-
-    return NextResponse.json({ clientSecret: session.client_secret });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Unexpected checkout error";
-    console.error("Plan checkout error:", err);
-    return NextResponse.json({ error: message }, { status: 500 });
+      ui_mode:"embedded_page", mode:"subscription", payment_method_types:["card"],
+      client_reference_id:userId, metadata,
+      line_items:[
+        {quantity:1,price_data:{currency:"usd",unit_amount:offer.cents,product_data:{name:"NOVA Ads · "+offer.weeks+" semanas de acesso pago"}}},
+        {quantity:1,price_data:{currency:"usd",unit_amount:renewal,recurring:{interval:"month"},product_data:{name:"NOVA Ads · renovação mensal"}}},
+      ],
+      subscription_data:{metadata,trial_period_days:offer.weeks*7},
+      return_url:novaOrigin(req)+"/dashboard/ads?subscribed=true",
+    },{idempotencyKey:`nova-ads-${userId}-${body.billing}-${Math.floor(Date.now()/1800000)}`});
+    return Response.json({clientSecret:session.client_secret});
+  } catch {
+    return Response.json({error:"Pagamento indisponível."},{status:503});
   }
 }

@@ -36,10 +36,7 @@ function paywallPayload({ currentCredits = 0, creditsRequired = 0, seconds = 0 }
     creditsMissing: Math.max(0, creditsRequired - currentCredits),
     seconds,
     creditsPerSecond: VIDEO_CREDITS_PER_SECOND,
-    plans: {
-      annual: { label: "Annual", price: "$5/mo", href: "/checkout/plan?plan=basic&billing=annual" },
-      monthly: { label: "Monthly", price: "$7/mo", href: "/checkout/plan?plan=basic&billing=monthly" },
-    },
+    pricingUrl: "/pricing",
   };
 }
 

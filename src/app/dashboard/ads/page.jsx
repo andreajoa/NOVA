@@ -1,4 +1,6 @@
 "use client";
+import { productScanBody } from "@/lib/ads/product-scan";
+import { latestActivity } from "@/lib/ads/activity";
 import SaleLinks from "./SaleLinks";
 import Advisor from "./Advisor";
 import MetaAccess from "./MetaAccess";
@@ -18,7 +20,7 @@ export default function Ads() {
     [goal, aim] = useState("traffic"),
     [key, reveal] = useState(""),
     [draft, prepare] = useState({}),
-    [tab, open] = useState("Criar");
+    [tab, open] = useState("Create");
   const accounts = data.accounts || [],
     current = accounts.find((a) => a.ad_account_id === account) || accounts[0],
     id = current?.ad_account_id;
@@ -26,31 +28,32 @@ export default function Ads() {
     metrics = JSON.parse(report?.data || "{}").data || [];
   const total = (field) => metrics.reduce((a, b) => a + b[field], 0),
     money = (n) =>
-      new Intl.NumberFormat("pt-BR", {
+      new Intl.NumberFormat("en-US", {
         style: "currency",
         currency: current?.currency || "BRL",
       }).format(n);
+  const latest = latestActivity(id, data.plans, data.logs);
   function downloadPlan(form) {
     const c = Object.fromEntries(new FormData(form));
     const summary = [
-      "NOVA Ads • Plano de campanha",
-      c.name || "Rascunho",
-      "Objetivo — " + form.querySelector("select").selectedOptions[0].text,
-      "Destino — " + c.link,
-      "Título — " + c.title,
-      "Alternativa — " + c.variant,
-      "Texto — " + c.copy,
-      "Imagem — " + c.image,
-      "Vídeo — " + (data.files?.find((v) => v.id === c.creative)?.title || ""),
-      "País — " + c.country,
-      "Moeda — " + (current?.currency || c.currency || "BRL"),
-      "Orçamento diário — " + c.daily,
-      "Máximo diário — " + c.maximum,
-      "Referência mensal — " + c.monthly,
-      "Meta de ROAS — " + c.target,
-      "Gasto mínimo para avaliar — " + c.minimum,
-      "Modo — " + mode,
-      "Este arquivo não publica anúncios.",
+      "NOVA Ads • Campaign plan",
+      c.name || "Draft",
+      "Objective — " + form.querySelector("select").selectedOptions[0].text,
+      "Destination — " + c.link,
+      "Headline — " + c.title,
+      "Variant — " + c.variant,
+      "Copy — " + c.copy,
+      "Image — " + c.image,
+      "Video — " + (data.files?.find((v) => v.id === c.creative)?.title || ""),
+      "Country — " + c.country,
+      "Currency — " + (current?.currency || c.currency || "BRL"),
+      "Daily budget — " + c.daily,
+      "Daily maximum — " + c.maximum,
+      "Monthly reference budget — " + c.monthly,
+      "Target ROAS — " + c.target,
+      "Minimum spend before evaluation — " + c.minimum,
+      "Mode — " + mode,
+      "This file does not publish ads.",
     ];
     const url = URL.createObjectURL(
       new Blob([summary.join("\n")], { type: "text/plain;charset=utf-8" }),
@@ -64,7 +67,7 @@ export default function Ads() {
   }
   async function refresh() {
     const r = await fetch("/api/ads", { cache: "no-store" });
-    if (!r.ok) throw Error("Não foi possível carregar o painel.");
+    if (!r.ok) throw Error("Could not load the dashboard.");
     set(await r.json());
   }
   useEffect(() => {
@@ -75,7 +78,7 @@ export default function Ads() {
   async function act(action, body = {}) {
     if (busy) return;
     wait(true);
-    notify("Processando…");
+    notify("Processing…");
     try {
       const r = await fetch("/api/ads", {
         method: "POST",
@@ -89,8 +92,8 @@ export default function Ads() {
       if(action==="disconnectMeta")pick("")
       notify(
         action === "create"
-          ? "Anúncio enviado pausado. Revise na Meta."
-          : "Concluído. Confira o histórico.",
+          ? "Ad submitted in paused mode. Review it on Meta."
+          : "Done. Check the activity log.",
       );
       return j;
     } catch (e) {
@@ -99,20 +102,20 @@ export default function Ads() {
       try {
         await refresh();
       } catch {
-        notify("Atualize o painel antes de repetir.");
+        notify("Refresh the dashboard before retrying.");
       }
       wait(false);
-      if (action === "create") open("Campanhas");
+      if (action === "create") open("Campaigns");
     }
   }
   async function scan() {
     wait(true);
-    notify("Lendo a página…");
+    notify("Reading product page…");
     try {
       const r = await fetch("/api/ad-engine/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: draft.link, language: "pt" }),
+        body: productScanBody(draft.link),
       });
       const j = await r.json();
       if (!r.ok) throw Error();
@@ -124,9 +127,9 @@ export default function Ads() {
         image: j.imageUrl,
         hooks: j.hooks,
       });
-      notify("Confira a oferta e o destino.");
+      notify("Review the offer and destination.");
     } catch {
-      notify("Preencha os dados manualmente ou tente outro link.");
+      notify("Enter the details manually or try another link.");
     } finally {
       wait(false);
     }
@@ -148,12 +151,28 @@ export default function Ads() {
       <div className={s.head}>
         <div>
           <h1>NOVA Ads</h1>
-          <p>Instagram e Facebook</p>
+          <p>Instagram and Facebook</p>
         </div>
-        <Link href="/dashboard/ad-engine?tab=studio">Abrir editor ↗</Link>
+        <Link href="/dashboard/ad-engine?tab=studio">Open editor ↗</Link>
       </div>
+      {id && <article>
+        <strong>{current.account_name} · Meta · last 7 days</strong>
+        {report ? <>
+          <div className={s.grid}>
+            <p>Spend<br/><strong>{money(total("spend"))}</strong></p>
+            <p>Attributed purchases<br/><strong>{total("orders")}</strong></p>
+            <p>Attributed revenue<br/><strong>{money(total("revenue"))}</strong></p>
+            <p>ROAS<br/><strong>{total("spend") ? (total("revenue")/total("spend")).toFixed(2)+"×" : "—"}</strong></p>
+          </div>
+          <small>Ads in this report · {report.checked} UTC · Do not add these to orders imported from your store.</small>
+        </> : <p>Refresh to retrieve Meta results.</p>}
+        {latest && <p>Latest NOVA activity · {latest.created} UTC<br/>{latest.name} · {latest.msg}</p>}
+        <button disabled={busy} onClick={()=>act("sync")}>Refresh results</button>
+        <button onClick={()=>open("Campaigns")}>View activity</button>
+      </article>}
+      <p>Campaigns start paused. Before activating, check your account and set up billing or add funds on <a href="https://adsmanager.facebook.com/" target="_blank" rel="noreferrer">Meta ↗</a>. Ad spend is separate. Pause the campaign to stop spending.</p>
       <div className={s.bar}>
-        {["Criar", "Estratégia", "Campanhas", "Resultados", "Conexões"].map((x) => (
+        {["Create", "Strategy", "Campaigns", "Results", "Connections"].map((x) => (
           <button key={x} onClick={() => open(x)} aria-pressed={tab === x}>
             {x}
           </button>
@@ -161,7 +180,7 @@ export default function Ads() {
       </div>
       {accounts.length > 0 ? (
         <label>
-          Conta de anúncios
+          Ad account
           <select value={id} onChange={(e) => pick(e.target.value)}>
             {accounts.map((a) => (
               <option key={a.ad_account_id} value={a.ad_account_id}>
@@ -174,16 +193,16 @@ export default function Ads() {
         <p>
           {data.metaReady ? (
             <a href="/api/ad-engine/meta/connect">
-              Conectar Meta para enviar campanhas ↗
+              Connect Meta to submit campaigns ↗
             </a>
           ) : (
-            <button onClick={()=>open("Conexões")}>Conectar Meta com token próprio →</button>
+            <button onClick={()=>open("Connections")}>Connect Meta with your own token →</button>
           )}
         </p>
       )}
       <output aria-live="polite">{msg}</output>
-      {tab==="Estratégia"&&<Advisor key={id} account={id} currency={current?.currency} draft={draft} prepare={prepare} goal={goal} aim={aim} go={()=>{choose("manual");group(false);open("Criar")}}/>}
-      {tab === "Criar" && (
+      {tab==="Strategy"&&<Advisor key={id} account={id} currency={current?.currency} draft={draft} prepare={prepare} goal={goal} aim={aim} go={()=>{choose("manual");group(false);open("Create")}}/>}
+      {tab === "Create" && (
         <form
           key={id}
           onSubmit={(e) => {
@@ -215,17 +234,17 @@ export default function Ads() {
             });
           }}
         >
-          <h2>1. O que você quer divulgar?</h2>
+          <h2>1. What are you advertising?</h2>
           <a
             href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR"
             target="_blank"
             rel="noreferrer"
           >
-            Pesquisar concorrentes na Biblioteca de Anúncios ↗
+            Research competitors in the Meta Ad Library ↗
           </a>
           <div className={s.grid}>
             <label>
-              Objetivo
+              Objective
               <select
                 value={goal}
                 onChange={(e) => {
@@ -233,19 +252,19 @@ export default function Ads() {
                   choose("manual"); group(false);
                 }}
               >
-                <option value="traffic">Visitas ao site</option>
-                <option value="sale">Compras no site</option>
-                <option value="lead">Cadastros no site</option>
-                <option value="whatsapp">Cliques para wa.me</option>
-                <option value="booking">Visitas à página de agendamento</option>
+                <option value="traffic">Website visits</option>
+                <option value="sale">Website purchases</option>
+                <option value="lead">Website leads</option>
+                <option value="whatsapp">WhatsApp link clicks</option>
+                <option value="booking">Booking page visits</option>
               </select>
             </label>
-            {field("Link de destino (https://)", "link", "url")}
+            {field("Destination URL (https://)", "link", "url")}
           </div>
           <button type="button" disabled={busy || !draft.link} onClick={scan}>
-            Buscar produto e sugerir textos
+            Import product and suggest ad copy
           </button>
-          {draft.link&&<Link href={"/dashboard/ad-engine?tab=products&url="+encodeURIComponent(draft.link)}>Criar vídeo com modelo, UGC ou comercial →</Link>}
+          {draft.link&&<Link href={"/dashboard/ad-engine?tab=products&url="+encodeURIComponent(draft.link)}>Create a product video, UGC ad or commercial →</Link>}
           {draft.hooks?.map((h, i) => (
             <button
               type="button"
@@ -258,22 +277,22 @@ export default function Ads() {
             </button>
           ))}
           <div className={s.grid}>
-            {field("Nome da campanha", "name")}
-            {field("Título do anúncio", "title")}
+            {field("Campaign name", "name")}
+            {field("Ad headline", "title")}
             <label>
-              Segundo título opcional para comparar anúncios
+              Second headline for an A/B test (optional)
               <input
                 name="variant"
                 maxLength={100}
-                placeholder="Mesmo orçamento, distribuição pela Meta"
+                placeholder="Meta splits the same budget"
               />
             </label>
-            {field("Texto principal", "copy")}
-            {field("URL da imagem, se não usar vídeo", "image", "url")}
+            {field("Primary text", "copy")}
+            {field("Image URL (if not using video)", "image", "url")}
             <label>
-              Vídeo do estúdio
+              Studio video
               <select name="creative">
-                <option value="">Usar imagem</option>
+                <option value="">Use image</option>
                 {data.files?.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.title}
@@ -282,18 +301,18 @@ export default function Ads() {
               </select>
             </label>
           </div>
-          <h2>2. Público e orçamento</h2>
+          <h2>2. Audience and budget</h2>
           <p>
-            Público amplo no país escolhido. Apenas campanhas fora das
-            categorias especiais da Meta. Valores por campanha em{" "}
-            {current?.currency || "moeda selecionada"}.
+            Broad targeting in the selected country. Only campaigns outside
+            Meta’s special ad categories are supported. Campaign amounts in{" "}
+            {current?.currency || "the selected currency"}.
           </p>
           <div className={s.grid}>
             {id ? (
-              field("ID da página do Facebook", "page")
+              field("Facebook Page ID", "page")
             ) : (
               <label>
-                Moeda
+                Currency
                 <select name="currency">
                   {["BRL", "USD", "EUR", "GBP", "AUD", "CAD"].map((c) => (
                     <option key={c}>{c}</option>
@@ -302,7 +321,7 @@ export default function Ads() {
               </label>
             )}
             <label>
-              País (duas letras)
+              Country (two-letter code)
               <input
                 name="country"
                 defaultValue="BR"
@@ -312,13 +331,13 @@ export default function Ads() {
             </label>
             {id &&
               ["sale", "lead"].includes(goal) &&
-              field("ID do pixel", "pixel")}
+              field("Pixel ID", "pixel")}
             {[
-              ["daily", "Orçamento diário", 30],
-              ["maximum", "Máximo diário", 45],
-              ["monthly", "Referência mensal", 900],
-              ["target", "Meta de ROAS", 3],
-              ["minimum", "Gasto mínimo para avaliar", 100],
+              ["daily", "Daily budget", 30],
+              ["maximum", "Daily maximum", 45],
+              ["monthly", "Monthly reference budget", 900],
+              ["target", "Target ROAS", 3],
+              ["minimum", "Minimum spend before evaluation", 100],
             ].map(([n, l, v]) => (
               <label key={n}>
                 {l}
@@ -333,38 +352,38 @@ export default function Ads() {
               </label>
             ))}
             <label>
-              Gestão
+              Management
               <select value={mode} onChange={(e) => {choose(e.target.value);group(false)}}>
                 <option value="manual">Manual</option>
                 {goal === "sale" && (
                   <>
-                    <option value="assist">Sugestões para aprovação</option>
-                    <option value="auto">Piloto automático</option>
+                    <option value="assist">Recommendations for approval</option>
+                    <option value="auto">Autopilot</option>
                   </>
                 )}
               </select>
             </label>
           </div>
           <p>
-            A campanha começa pausada. A ativação é feita na Meta. O valor
-            mensal orienta as regras e não garante um teto de cobrança. No modo
-            manual não há intervenção.
+            Your campaign starts paused. Activate it on Meta. The monthly
+            budget guides automation but does not guarantee a spending cap.
+            Manual mode makes no automatic changes.
           </p>
-          {id&&<label><input type="checkbox" name="renew"/> Criar rascunho semanal quando houver pelo menos mil impressões, frequência de 3 ou mais e CTR abaixo de 1%. Revisão antes de publicar.</label>}
+          {id&&<label><input type="checkbox" name="renew"/> Create a weekly draft after at least 1,000 impressions, frequency of 3 or more and CTR below 1%. Review before publishing.</label>}
           {id&&mode!=="manual"&&<>
-          <label>Fonte de vendas para o cálculo do ROAS<select name="source">
+          <label>Sales source for ROAS<select name="source">
           <option value="meta">Meta</option><option value="shopify">Shopify</option><option value="flownexa">FlowNexa</option><option value="novamail">NovaMail</option></select></label>
-          <p>Selecione apenas uma fonte com dados atualizados. Sem vendas externas atribuídas na moeda da campanha, os ajustes de desempenho aguardam dados. Os limites continuam valendo.</p>
+          <p>Select one up-to-date source. Performance adjustments wait for attributed external sales in the campaign currency. Budget limits still apply.</p>
           </>}
           {id&&mode==="auto"&&<div>
-          <label><input type="checkbox" name="pool" checked={pool} onChange={e=>group(e.target.checked)}/> Redistribuir verba entre campanhas autorizadas desta conta</label>
-          {pool&&<><p>A NOVA só aumenta o orçamento de uma campanha após confirmar redução equivalente em outra com a mesma fonte de vendas. Até 10% por ajuste e intervalo de 24 horas. Se a segunda etapa falhar, a primeira redução permanece.</p><label>Mínimo diário após redistribuição<input type="number" name="floor" required min="1" step=".01" placeholder="Abaixo do orçamento diário"/></label></>}
+          <label><input type="checkbox" name="pool" checked={pool} onChange={e=>group(e.target.checked)}/> Reallocate spend between authorized campaigns in this account</label>
+          {pool&&<><p>NOVA increases a budget only after confirming an equal reduction in another campaign with the same sales source. Adjustments are limited to 10% every 24 hours. If the increase fails, the reduction remains.</p><label>Daily minimum after reallocation<input type="number" name="floor" required min="1" step=".01" placeholder="Below the daily budget"/></label></>}
           </div>}
           {id && mode === "auto" && (
             <label>
-              <input type="checkbox" name="authorized" required /> Autorizo
-              pausas e ajustes de até 10% por dia após a ativação. A NOVA usa as
-              compras e o ROAS dos últimos sete dias.
+              <input type="checkbox" name="authorized" required /> I authorize
+              pauses and budget changes of up to 10% per day after activation.
+              NOVA uses purchases and ROAS from the last seven days.
             </label>
           )}
           <button
@@ -372,20 +391,20 @@ export default function Ads() {
             className={!id ? s.primary : ""}
             onClick={(e) => downloadPlan(e.currentTarget.form)}
           >
-            Baixar plano de campanha
+            Download campaign plan
           </button>
           {id && (
             <button className={s.primary} disabled={busy}>
-              Criar campanha pausada →
+              Create paused campaign →
             </button>
           )}
         </form>
       )}
-      {tab === "Campanhas" && (
+      {tab === "Campaigns" && (
         <>
-          <h2>Campanhas criadas aqui</h2>
+          <h2>Campaigns created here</h2>
           {!data.plans?.some((x) => x.account === id) && (
-            <p>Nenhuma campanha nesta conta.</p>
+            <p>No campaigns in this account.</p>
           )}
           {data.plans
             ?.filter((x) => x.account === id)
@@ -395,28 +414,28 @@ export default function Ads() {
               return (
                 <article key={x.id}>
                   <strong>
-                    {p.name} · {p.mode} · {p.source||"meta"} {p.pool?"· Redistribuição":""}
+                    {p.name} · {p.mode} · {p.source||"meta"} {p.pool?"· Reallocation":""}
                   </strong>
                   <p>
-                    {a.ad ? "Anúncio " + a.ad : "Criação incompleta"} ·{" "}
-                    {a.last || "Consulte a situação atual na Meta"}
+                    {a.ad ? "Ad " + a.ad : "Setup incomplete"} ·{" "}
+                    {a.last || "Check current status on Meta"}
                   </p>
                   {(!a.ad || (p.variant && !a.adB)) && (
                     <button
                       disabled={busy || !!a.pending}
                       onClick={() => act("build", { id: x.id })}
                     >
-                      Retomar criação
+                      Resume setup
                     </button>
                   )}
-                  {p.renew&&<Link href="/dashboard/ad-engine?tab=drafts">Revisar versões no estúdio →</Link>}
-                  {a.adB && <p>Variação B · {a.adB}</p>}
+                  {p.renew&&<Link href="/dashboard/ad-engine?tab=drafts">Review versions in the studio →</Link>}
+                  {a.adB && <p>Variant B · {a.adB}</p>}
                   {a.campaign && (
                     <button
                       disabled={busy}
                       onClick={() => act("pause", { id: x.id })}
                     >
-                      Pausar na Meta
+                      Pause on Meta
                     </button>
                   )}
                   {p.mode !== "manual" && (
@@ -425,13 +444,13 @@ export default function Ads() {
                         disabled={busy}
                         onClick={() => act("stop", { id: x.id })}
                       >
-                        Voltar ao manual
+                        Switch to manual
                       </button>
                       <button
                         disabled={busy}
                         onClick={() => act("evaluate", { id: x.id })}
                       >
-                        Avaliar regras
+                        Evaluate rules
                       </button>
                     </>
                   )}
@@ -442,7 +461,7 @@ export default function Ads() {
                         act("apply", { id: x.id, expected: a.last })
                       }
                     >
-                      Aplicar sugestão
+                      Apply recommendation
                     </button>
                   )}
                   <SaleLinks id={x.id} act={act} busy={busy} currency={p.currency} connected={data.channels?.some(c=>c.channel==="mail:"+x.id)}/>
@@ -450,7 +469,7 @@ export default function Ads() {
                     .filter((y) => y.id === x.id)
                     .map((y) => (
                       <p key={y.source + y.currency}>
-                        {y.source} · {y.orders} vendas · {y.currency} {y.total}
+                        {y.source} · {y.orders} sales · {y.currency} {y.total}
                       </p>
                     ))}
                   {data.logs
@@ -468,21 +487,21 @@ export default function Ads() {
             target="_blank"
             rel="noreferrer"
           >
-            Abrir Gerenciador da Meta ↗
+            Open Meta Ads Manager ↗
           </a>
         </>
       )}
-      {tab === "Resultados" && (
+      {tab === "Results" && (
         <>
-          <h2>Últimos 7 dias · Meta</h2>
+          <h2>Last 7 days · Meta</h2>
           <button disabled={busy || !id} onClick={() => act("sync")}>
-            Sincronizar agora
+            Sync now
           </button>
           {report && (
             <>
-              <p>Consulta em {report.checked} UTC</p>
+              <p>Retrieved at {report.checked} UTC</p>
               <label>
-                Margem de contribuição antes dos anúncios (%)
+                Contribution margin before ads (%)
                 <input
                   type="number"
                   min="0"
@@ -493,7 +512,7 @@ export default function Ads() {
               </label>
               {margin !== "" && +margin >= 0 && +margin <= 100 && (
                 <p>
-                  Resultado estimado após mídia, antes de custos fixos ·{" "}
+                  Estimated profit after ads, before fixed costs ·{" "}
                   {money(
                     (total("revenue") * Number(margin)) / 100 - total("spend"),
                   )}
@@ -501,12 +520,12 @@ export default function Ads() {
               )}
               <div className={s.grid}>
                 {Object.entries({
-                  Investimento: money(total("spend")),
-                  "Receita atribuída": money(total("revenue")),
+                  Spend: money(total("spend")),
+                  "Attributed revenue": money(total("revenue")),
                   ROAS: total("spend")
                     ? (total("revenue") / total("spend")).toFixed(2)
                     : "—",
-                  "Custo por compra": total("orders")
+                  "Cost per purchase": total("orders")
                     ? money(total("spend") / total("orders"))
                     : "—",
                 }).map(([k, v]) => (
@@ -521,14 +540,14 @@ export default function Ads() {
                   {m.name} · {m.campaign}
                   <p>
                     ROAS {m.spend ? (m.revenue / m.spend).toFixed(2) : "—"} ·
-                    Frequência {m.frequency.toFixed(2)} · CTR{" "}
+                    Frequency {m.frequency.toFixed(2)} · CTR{" "}
                     {m.impressions
                       ? ((100 * m.clicks) / m.impressions).toFixed(2) + "%"
                       : "—"}
                   </p>
                   <p>
-                    {money(m.spend)} · {m.clicks} cliques · {m.orders} compras ·{" "}
-                    {money(m.revenue)} em receita
+                    {money(m.spend)} · {m.clicks} clicks · {m.orders} purchases ·{" "}
+                    {money(m.revenue)} in revenue
                   </p>
                 </article>
               ))}
@@ -536,16 +555,16 @@ export default function Ads() {
           )}
         </>
       )}
-      {tab === "Conexões" && (
+      {tab === "Connections" && (
         <>
-          <h2>Contas</h2>
+          <h2>Accounts</h2>
           <MetaAccess accounts={accounts} act={act} busy={busy} oauth={data.metaReady}/>
           <ShopifyToken onRefresh={refresh} />
           <GoogleAds oauth={data.googleReady} connected={!!data.googleReady&&data.channels?.some(x=>x.channel==="google")}/>
-          <h2>Vendas externas</h2>
+          <h2>External sales</h2>
           <p>
-            Envie vendas assinadas com nova_id para /api/webhooks/ads. Cada nova
-            chave substitui a anterior.
+            Send signed orders with nova_id to /api/webhooks/ads. Each new
+            key replaces the previous one.
           </p>
           {["flownexa", "novamail"].map((c) => (
             <button
@@ -554,18 +573,18 @@ export default function Ads() {
               onClick={() => {
                 if (
                   !data.channels?.some((x) => x.channel === c) ||
-                  confirm("Substituir a chave usada por " + c + "?")
+                  confirm("Replace the key used by " + c + "?")
                 )
                   act("key", { channel: c });
               }}
             >
-              Gerar chave · {c}
+              Generate key · {c}
             </button>
           ))}
           {key && (
             <article>
-              Copie agora <code>{key}</code>
-              <button onClick={() => reveal("")}>Ocultar</button>
+              Copy now <code>{key}</code>
+              <button onClick={() => reveal("")}>Hide</button>
             </article>
           )}
         </>

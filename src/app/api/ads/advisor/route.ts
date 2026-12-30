@@ -1,3 +1,4 @@
+import { adLanguage } from "@/lib/ads/product-scan";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { scanStoreForMotionAds } from "@/lib/ad-engine/scanner";
@@ -31,30 +32,12 @@ const input = z.object({
     .max(3),
 });
 const advice: Record<string, [string, string]> = {
-  "hero-media": [
-    "Foto do produto",
-    "Mostre o produto em uso na primeira tela e defina a imagem de compartilhamento.",
-  ],
-  "hook-clarity": [
-    "Título",
-    "Diga o que vende e para quem no primeiro título.",
-  ],
-  "price-offer": [
-    "Oferta",
-    "Mostre o preço e a condição de compra perto do botão.",
-  ],
-  "structured-data": [
-    "Dados do produto",
-    "Inclua dados estruturados de produto com preço, moeda e disponibilidade.",
-  ],
-  "proof-cta": [
-    "Confiança e ação",
-    "Use um botão claro e informações verificáveis de entrega ou troca.",
-  ],
-  pixel: [
-    "Medição",
-    "Confira os eventos de conversão no Gerenciador de Eventos. O código pode carregar só após consentimento.",
-  ],
+  "hero-media": ["Product photo", "Show the product in use above the fold and set a sharing image."],
+  "hook-clarity": ["Headline", "State what you sell and who it is for in the first headline."],
+  "price-offer": ["Offer", "Show the price and purchase terms next to the button."],
+  "structured-data": ["Product data", "Include structured product data with price, currency and availability."],
+  "proof-cta": ["Trust and action", "Use one clear button and verifiable delivery or return details."],
+  pixel: ["Tracking", "Check conversion events in Events Manager. Tracking may load only after consent."],
 };
 function summary(s: StoreAdScanResult) {
   return {
@@ -83,14 +66,14 @@ export async function POST(req: Request) {
   const parsed = input.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
     return Response.json(
-      { error: "Confira a pergunta, o orçamento e os endereços HTTPS." },
+      { error: "Check the question, budget and HTTPS links." },
       { status: 400 },
     );
   const now = Date.now();
   for (const [id, t] of requests) if (now - t > 3000) requests.delete(id);
   if (requests.has(userId))
     return Response.json(
-      { error: "Aguarde alguns segundos para perguntar novamente." },
+      { error: "Wait a few seconds before asking again." },
       { status: 429 },
     );
   requests.set(userId, now);
@@ -130,7 +113,7 @@ export async function POST(req: Request) {
   const sites = await Promise.all(
     urls.map(async (url) => {
       try {
-        return summary(await scanStoreForMotionAds(url, "pt"));
+        return summary(await scanStoreForMotionAds(url, adLanguage));
       } catch {
         return null;
       }
@@ -152,34 +135,18 @@ export async function POST(req: Request) {
     );
   const ai = await mediaAdvice({ ...params, report, sites, comparison });
   const goal = {
-    sale: "custo por compra e ROAS",
-    traffic: "custo por clique",
-    lead: "custo por cadastro",
-    booking: "cliques e agendamentos confirmados",
-    whatsapp: "cliques e conversas qualificadas",
+    sale: "cost per purchase and ROAS",
+    traffic: "cost per click",
+    lead: "cost per lead",
+    booking: "clicks and confirmed bookings",
+    whatsapp: "clicks and qualified conversations",
   }[params.goal];
   const fallback = [
     report
-      ? "Última consulta à Meta em " +
-        report.checked +
-        " UTC. Gasto de " +
-        report.currency +
-        " " +
-        report.spend.toFixed(2) +
-        ", " +
-        report.orders +
-        " compras e ROAS " +
-        (report.roas ?? "indisponível") +
-        "."
-      : "Ainda não há relatório sincronizado para esta conta.",
+      ? `Last Meta sync at ${report.checked} UTC. Spend ${report.currency} ${report.spend.toFixed(2)}, purchases ${report.orders}, ROAS ${report.roas ?? "unavailable"}.`
+      : "No report has been synced for this account yet.",
     priorities[0]?.fix,
-    "Compare dois títulos para o mesmo público, mantendo a mesma imagem e um orçamento total de " +
-      params.currency +
-      " " +
-      params.daily +
-      " por dia. Avalie " +
-      goal +
-      ".",
+    `Test two headlines with the same audience and image. Keep the total daily budget at ${params.currency} ${params.daily}. Compare ${goal}.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -188,7 +155,7 @@ export async function POST(req: Request) {
       sites,
       comparison,
       answer: ai || fallback,
-      provider: ai ? "IA" : "Regras",
+      provider: ai ? "AI" : "Rules",
       report,
     },
     { headers: { "Cache-Control": "private, no-store" } },

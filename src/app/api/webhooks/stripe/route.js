@@ -6,7 +6,9 @@ import { activatePaidVideoCycle, deactivatePaidVideoCycle } from "@/lib/freeGene
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+import { paidOffer } from "@/lib/ads/offer";
 const VALID_PLANS = new Set([
+  "nova_ads",
   "basic",
   "plus",
   "ultra",
@@ -131,7 +133,7 @@ async function findUserByStripeIds({ customerId = "", subscriptionId = "" }) {
 
 async function activateCycleForSubscription({ userId, subscription, invoiceId = "", fallbackBilling = "monthly" }) {
   const details = subscriptionDetails(subscription, fallbackBilling);
-  if (subscription?.status !== "active" || !details.periodStart || !details.periodEnd) return false;
+  if ((subscription?.status !== "active" && !paidOffer(subscription)) || !details.periodStart || !details.periodEnd) return false;
 
   await activatePaidVideoCycle({
     userId,
@@ -176,7 +178,8 @@ export async function POST(request) {
 
     if (userId && session.customer && session.subscription && session.payment_status === "paid") {
       try {
-        const subscription = await stripe.subscriptions.retrieve(String(session.subscription));
+        const subscription = await stripe.subscriptions.retrieve(String(session.subscription), { expand: ["latest_invoice"] });
+        if (metadata.plan === "nova_ads" && !paidOffer(subscription)) return NextResponse.json({ received: true });
         const details = subscriptionDetails(subscription, metadata.billing || "monthly");
         const requestedPlan = String(metadata.plan || "").toLowerCase().trim();
         const plan = VALID_PLANS.has(requestedPlan) ? requestedPlan : details.plan;
@@ -214,7 +217,8 @@ export async function POST(request) {
 
     if (subscriptionId && customerId) {
       try {
-        const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+        const subscription = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["latest_invoice"] });
+        if (subscription.metadata?.plan === "nova_ads" && (!paidOffer(subscription) || invoice.id !== subscription.latest_invoice.id)) return NextResponse.json({ received: true });
         const details = subscriptionDetails(subscription);
         const user = await findUserByStripe({
           customerId,
@@ -251,7 +255,7 @@ export async function POST(request) {
           console.log(`[stripe webhook] renewal paid plan=${details.plan} userId=${userId}`);
         }
       } catch (err) {
-        console.error("[stripe webhook] renewal error:", err);
+        return NextResponse.json({ error: "Renewal failed" }, { status: 500 });
       }
     }
   }
@@ -267,6 +271,7 @@ export async function POST(request) {
         const userId = String(user.clerk_id || user.id);
         const details = subscriptionDetails(subscription);
         if (status === "active" || status === "trialing") {
+          if (details.plan === "nova_ads") return NextResponse.json({ received: true });
           await activatePlanSubscription({
             userId,
             plan: details.plan,

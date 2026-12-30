@@ -9,12 +9,11 @@ const navGroups = [
   { label: "WORKSPACE", items: [
       { href: "/dashboard/ads", label: "NOVA Ads", icon: "↗", accent: true },
       { href: "/dashboard/ad-engine",          label: "Motion Ad Engine", icon: "◈", accent: true },
-      { href: "/ad-audit",                     label: "Free URL Audit",   icon: "◎" },
+      { href: "/ad-audit",                     label: "URL Audit",   icon: "◎" },
       { href: "/dashboard",                    label: "Dashboard",        icon: "▦" },
       { href: "/dashboard/projects",           label: "Projects",         icon: "▣" },
   ]},
   { label: "CREATIVE TOOLS", collapsible: true, items: [
-      { href: "/dashboard/free",               label: "Generate Free",    icon: "⚡" },
       { href: "/dashboard/models",             label: "Image Models",     icon: "⬛" },
       { href: "/dashboard/generate",           label: "Video Models",     icon: "▶" },
       { href: "/dashboard/viral-templates",    label: "Viral Templates",  icon: "✦" },
@@ -51,7 +50,6 @@ const mobileItems = [
 
 const mobileDrawerGroups = [
   { label: "CREATIVE TOOLS", icon: "✦", items: [
-      { href: "/dashboard/free",            label: "Generate Free",   icon: "⚡" },
       { href: "/dashboard/templates",       label: "UGC Templates",   icon: "✦" },
       { href: "/dashboard/landing-page",    label: "Landing Page",    icon: "▣" },
       { href: "/dashboard/viral-templates", label: "Viral Templates", icon: "✦" },

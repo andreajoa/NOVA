@@ -1790,7 +1790,7 @@ export default function AdEngineWorkspace() {
               {
                 name: "Stripe Motion Ad Engine Prices",
                 ready: Boolean(data?.integrations.stripeAdPlans),
-                detail: "$99 Starter / $249 Growth / $499 Scale plans (legacy plans always active).",
+                detail: "NOVA Ads subscription. Media spend is paid directly to Meta.",
                 hint: "Active live USD subscriptions with instant webhook provisioning.",
               },
             ].map((item) => (

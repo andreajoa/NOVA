@@ -8,7 +8,8 @@ import { activatePlanSubscription, d1Rows, queryD1 } from "@/lib/db"
 import { getStripe } from "@/lib/stripe"
 import { activatePaidVideoCycle, deactivatePaidVideoCycle } from "@/lib/freeGenerationQuota"
 
-const PAID_PLANS = new Set(["basic", "plus", "ultra", "business", "ad_starter", "ad_growth", "ad_scale"])
+import { paidOffer } from "./ads/offer"
+const PAID_PLANS = new Set(["nova_ads", "basic", "plus", "ultra", "business", "ad_starter", "ad_growth", "ad_scale"])
 const PRICE_PLAN: Record<string, string> = {
   price_1TTbBXPsIezuzlaECvxgoy59: "basic", price_1TTbElPsIezuzlaEdfyVUJw7: "basic",
   price_1TTbORPsIezuzlaEwyo0LYhF: "plus", price_1TTbQHPsIezuzlaE7gXw5TEb: "plus",
@@ -121,7 +122,7 @@ async function findUser(sub: any) {
 
 export async function reconcileStripeSubscriptions() {
   const stripe = getStripe()
-  const subs = (await stripe.subscriptions.list({ status: "all", limit: 100, expand: ["data.customer"] }).autoPagingToArray({ limit: 5000 })) as any[]
+  const subs = (await stripe.subscriptions.list({ status: "all", limit: 100, expand: ["data.customer","data.latest_invoice"] }).autoPagingToArray({ limit: 5000 })) as any[]
   const fixed: string[] = []
   const unmatched: string[] = []
   const seen = new Set<string>()
@@ -148,6 +149,7 @@ export async function reconcileStripeSubscriptions() {
     const interval = item.price?.recurring?.interval === "year" ? "annual" : "monthly"
 
     if (status === "active" || status === "trialing") {
+      if (plan === "nova_ads" && !paidOffer(sub)) continue
       const wrong = String(row.plan) !== plan || String(row.stripe_subscription_id || "") !== sub.id || String(row.subscription_status || "") !== "active"
       if (wrong) {
         await activatePlanSubscription({ userId, plan, stripeCustomerId: customerId, stripeSubscriptionId: sub.id, billingInterval: interval })

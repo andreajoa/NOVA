@@ -1,11 +1,17 @@
 # NOVA Ads
 
-O site de produção usa a branch nexacloud-deploy. O dashboard autenticado fica em /dashboard/ads. O estúdio continua em /dashboard/ad-engine. A prévia pública usa o navegador da pessoa para transferir a edição até o login, na mesma aba e domínio.
+O site de produção usa a branch nexacloud-deploy. O dashboard autenticado fica em /dashboard/ads. O estúdio continua em /dashboard/ad-engine. A página inicial e /pricing explicam a assinatura. A análise de produto, a criação e a gestão exigem pagamento. O proprietário mantém acesso administrativo.
+
+## Assinatura NOVA Ads
+
+A venda fica desativada por padrão. NOVA_ADS_CHECKOUT=enabled abre o checkout. Antes de abrir, validar o pagamento em ambiente de teste, a comunicação da renovação e o acesso de terceiros na Meta. O item inicial é pago imediatamente e cobre 14, 28 ou 56 dias. A Stripe adia apenas a recorrência de US$ 79,95 via trial_period_days. O estado trialing sozinho não libera a conta. A fatura inicial precisa estar paga no valor da oferta. O middleware e o cron verificam a janela da fatura em video_subscription_cycles. Preservar os vínculos dos assinantes antigos.
+
+Ao fim do acesso a gestão para. Campanhas ativas na Meta podem continuar gastando até que o titular as pause. A assinatura não recarrega saldo de mídia.
 
 ## Verificação
 
 - Execute `npx tsc --noEmit` e `npm run test:ads` com Node 22.13+ ou 24. Os testes usam SQLite em memória, com respostas simuladas da Meta, Google Ads, Shopify, Clerk e D1. A suíte bloqueia chamadas de rede das rotas testadas. Inclui falhas de autorização, duplicação de pedidos, erros de validação, campanhas pausadas, fila de MP4 e medição da prévia. O painel do proprietário em /painel exibe sessões distintas por etapa.
-- No navegador, abra a página em português e inglês, teste os formatos e clique no exemplo. Teste também com uma página pública de produto. Os eventos GA4 são nova_demo, nova_format, nova_preview_start, nova_preview_ready, nova_preview_error, nova_continue_editor e nova_editor_open. Compare a proporção de visitas que chegam ao editor por dispositivo, idioma e origem. A prévia de exemplo pula o evento de leitura do link.
+- Confira a oferta em português e inglês com a venda fechada e aberta em teste. Valide a recusa de planos antigos, fatura de valor zero, expiração, renovação e troca da conta de anúncios.
 - Confira o último build do NexaCloud. Os avisos Missing identificam integrações ainda sem configuração. Configure os valores no projeto nova, sem registrá-los no Git. Preserve o segredo usado para cifrar as conexões.
 - Use uma conta de teste para validar o envio pausado. Nunca ative campanhas para um teste técnico.
 

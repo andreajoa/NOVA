@@ -1,3 +1,4 @@
+import { paidOffer } from "@/lib/ads/offer";
 import { d1Rows, queryD1 } from "@/lib/db";
 import { getStripe } from "@/lib/stripe";
 import { normalizeMaxVideoSeconds, videoDurationsFor } from "@/lib/videoDurationPolicy";
@@ -271,11 +272,11 @@ async function refreshPaidCycleFromStripe(userId) {
     const latestInvoiceStatus = typeof subscription.latest_invoice === "object"
       ? String(subscription.latest_invoice?.status || "")
       : "";
-    const active = subscription?.status === "active" && latestInvoiceStatus === "paid";
+    const active = subscription.metadata?.plan === "nova_ads" ? paidOffer(subscription) : subscription?.status === "active" && latestInvoiceStatus === "paid";
 
     await queryD1(
       `UPDATE users SET subscription_status = ? WHERE id = ? OR clerk_id = ?`,
-      [String(subscription?.status || "inactive"), userId, userId]
+      [active ? "active" : String(subscription?.status || "inactive"), userId, userId]
     ).catch(() => {});
 
     if (!active || !start || !end) {

@@ -197,6 +197,11 @@ test("Fatigue creates one reviewable paused draft per campaign within seven days
     "SELECT * FROM ad_creatives WHERE status='draft' AND meta_status='PAUSED'",
   );
   assert.equal(drafts.length, 2);
+  for (const draft of drafts) {
+    const payload = JSON.parse(draft.payload_json);
+    assert.match(payload.hookHeadline, /^(Meet |Take a closer look at |Discover |In the spotlight )/);
+    assert.match(payload.ctaText, /^(View product|Learn more)$/);
+  }
   assert.equal(JSON.parse(drafts[0].payload_json).imageUrl, plan.image);
   assert.equal(updates.length, 0);
 });
@@ -205,7 +210,8 @@ test("Advisor compares store evidence, uses only owner metrics and never writes 
   require.cache[scanner] = {
     loaded: true,
     exports: {
-      scanStoreForMotionAds: async (url) => ({
+      scanStoreForMotionAds: async (url, language) => ({
+        language: assert.equal(language, "en"),
         domain: new URL(url).host,
         title: "Produto",
         priceLabel: "",
@@ -244,7 +250,8 @@ test("Advisor compares store evidence, uses only owner metrics and never writes 
   );
   const j = await response.json();
   assert.equal(j.report, null);
-  assert.deepEqual(j.comparison, [["Medição"]]);
+  assert.deepEqual(j.comparison, [["Tracking"]]);
+  assert.match(j.answer, /Test two headlines/);
   assert.equal(updates.length, 0);
 });
 test("NovaMail validates signed orders and counts only the linked broadcast once", async () => {

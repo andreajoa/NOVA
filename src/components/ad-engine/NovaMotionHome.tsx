@@ -1,4 +1,5 @@
 "use client";
+import { productScanBody } from "@/lib/ads/product-scan";
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -91,7 +92,7 @@ export default function NovaMotionHome({
       const response = await fetch("/api/ad-engine/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), language: pt ? "pt" : "en" }),
+        body: productScanBody(url.trim()),
         signal: AbortSignal.timeout(35000),
       });
       const data = await response.json();

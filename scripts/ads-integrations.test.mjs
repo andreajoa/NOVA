@@ -513,7 +513,7 @@ test("Preview tracker counts distinct sessions, respects DNT and ignores arbitra
   assert.deepEqual(unexpected, []);
 });
 
-test("All 14 checkout combinations match the displayed USD totals and return host", async () => {
+test("Retire all 14 legacy combinations and restrict NOVA Ads to three paid offers", async () => {
   const { planTotalUsd } = require("../src/lib/ad-engine/plans.ts");
   const stripe = require.resolve("stripe");
   let submitted;
@@ -535,31 +535,37 @@ test("All 14 checkout combinations match the displayed USD totals and return hos
   process.env.STRIPE_SECRET_KEY = "mock";
   process.env.NEXT_PUBLIC_APP_URL = "https://novvideos.online";
   const checkout = load("checkout/plans/session");
-  const ids = new Set();
-  for (const [plan, amounts] of Object.entries({
-    basic: [7, 60],
-    plus: [49, 408],
-    ultra: [129, 1068],
-    business: [89, 744],
-    ad_starter: [99, 990],
-    ad_growth: [249, 2490],
-    ad_scale: [499, 4990],
-  })) {
-    for (const [index, billing] of ["monthly", "annual"].entries()) {
-      assert.equal(planTotalUsd(plan, billing), amounts[index]);
-      const res = await checkout.POST(
-        new Request(base + "/api/checkout/plans/session", {
-          method: "POST",
-          body: JSON.stringify({ plan, billing }),
-        }),
-      );
-      assert.equal(res.status, 200);
-      assert.equal(new URL(submitted.return_url).origin, base);
-      assert.deepEqual(submitted.metadata, { plan, billing, userId: "a" });
-      ids.add(submitted.line_items[0].price);
+  const post = (plan,billing) => checkout.POST(new Request(base+"/api/checkout/plans/session",{
+    method:"POST", body:JSON.stringify({plan,billing})
+  }));
+  for(const plan of ["basic","plus","ultra","business","ad_starter","ad_growth","ad_scale"])
+    for(const billing of ["monthly","annual"]) assert.equal((await post(plan,billing)).status,410);
+  delete process.env.NOVA_ADS_CHECKOUT;
+  assert.equal((await post("nova_ads","2w")).status,503);
+  assert.equal((await post("nova_ads","0w")).status,410);
+  assert.equal(submitted,undefined);
+  process.env.NOVA_ADS_CHECKOUT="enabled";
+  const {paidOffer} = require("../src/lib/ads/offer.ts");
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({result:[{results:[]}]});
+  try {
+    for(const [weeks,cents] of [[2,1995],[4,2995],[8,4995]]) {
+      assert.equal((await post("nova_ads",weeks+"w")).status,200);
+      assert.equal(new URL(submitted.return_url).origin,base);
+      assert.equal(submitted.subscription_data.trial_period_days,weeks*7);
+      assert.equal(submitted.line_items[0].price_data.unit_amount,cents);
+      assert.equal(submitted.line_items[1].price_data.unit_amount,7995);
+      assert.equal(submitted.line_items[1].price_data.recurring.interval,"month");
+      const sub = {status:"trialing",metadata:submitted.metadata,latest_invoice:{id:"in_a",currency:"usd",status:"paid",amount_paid:0}};
+      assert.equal(paidOffer(sub),false);
+      sub.latest_invoice.amount_paid=cents;
+      assert.equal(paidOffer(sub),true);
+      sub.status="active";
+      assert.equal(paidOffer(sub),false);
+      sub.latest_invoice.amount_paid=7995;
+      assert.equal(paidOffer(sub),true);
     }
-  }
-  assert.equal(ids.size, 14);
+  } finally { globalThis.fetch=original; delete process.env.NOVA_ADS_CHECKOUT; }
   assert.equal(planTotalUsd("invalid", "monthly"), undefined);
 });
 

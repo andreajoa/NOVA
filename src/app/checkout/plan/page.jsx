@@ -10,7 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { trackBeginCheckout } from "@/lib/analytics";
 
-import { planTotalUsd } from "@/lib/ad-engine/plans";
+import { intro } from "@/lib/ads/offer";
 
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
@@ -23,7 +23,8 @@ function CheckoutForm() {
 
   const [error, setError] = useState(false);
   const tracked = useRef("");
-  const value = planTotalUsd(plan, billing);
+  const offer = intro(billing);
+  const value = plan === "nova_ads" && offer ? offer.cents / 100 : undefined;
   useEffect(() => {
     const key = plan + "/" + billing;
     if (value === undefined || tracked.current === key) return;
@@ -55,19 +56,19 @@ function CheckoutForm() {
           href="/pricing"
           className="mb-6 block text-xs font-black uppercase tracking-widest text-white/45 hover:text-[#D7FF00]"
         >
-          ← Voltar aos planos
+          ← Back to plans
         </a>
+        {value !== undefined && <p className="mb-5">US$ {value.toFixed(2)} today for {offer.weeks} weeks. Then US$ 79.95 per month until canceled. Pay Meta separately for ad spend.</p>}
         {error || value === undefined ? (
           <div role="alert">
             <p>
-              Não foi possível abrir o pagamento. Confira o plano selecionado ou
-              tente novamente.
+              Could not open checkout. Check your selected plan or try again.
             </p>
             <button
               className="mt-4 text-[#d7ff00]"
               onClick={() => window.location.reload()}
             >
-              Tentar novamente
+              Try again
             </button>
           </div>
         ) : (

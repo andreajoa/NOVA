@@ -59,10 +59,7 @@ export async function POST(request) {
           currentCredits: account.credits,
           creditsRequired,
           creditsMissing: Math.max(0, creditsRequired - account.credits),
-          plans: {
-            annual:  { label: "Annual",  price: "$5/mo", href: "/checkout/plan?plan=basic&billing=annual" },
-            monthly: { label: "Monthly", price: "$7/mo", href: "/checkout/plan?plan=basic&billing=monthly" },
-          },
+          pricingUrl: "/pricing",
         }, { status: 402 });
       }
     }
@@ -85,10 +82,7 @@ export async function POST(request) {
           currentCredits: debit.currentCredits,
           creditsRequired,
           creditsMissing: Math.max(0, creditsRequired - debit.currentCredits),
-          plans: {
-            annual:  { label: "Annual",  price: "$5/mo", href: "/checkout/plan?plan=basic&billing=annual" },
-            monthly: { label: "Monthly", price: "$7/mo", href: "/checkout/plan?plan=basic&billing=monthly" },
-          },
+          pricingUrl: "/pricing",
         }, { status: 402 });
       }
     }

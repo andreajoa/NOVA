@@ -13,11 +13,12 @@ export const runtime = "nodejs";
 export const maxDuration = 25;
 
 const MONTHLY_RENDER_LIMITS: Record<string, number> = {
-  trial: 3,
+  trial: 0,
   basic: 10,
   plus: 40,
   ultra: 120,
   business: 200,
+  nova_ads: 40,
   ad_starter: 40,
   ad_growth: 200,
   ad_scale: 750,
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const monthlyLimit = MONTHLY_RENDER_LIMITS[userPlan] ?? 3;
+    const monthlyLimit = MONTHLY_RENDER_LIMITS[userPlan] ?? 0;
     if (monthlyLimit < 999999) {
       const countRes = await queryD1(
         `SELECT COUNT(*) AS cnt FROM ad_render_jobs

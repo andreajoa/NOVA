@@ -71,10 +71,7 @@ function dashboardPaywallPayload({ currentCredits, creditsRequired, seconds }) {
     creditsMissing: Math.max(0, creditsRequired - currentCredits),
     seconds,
     creditsPerSecond: VIDEO_CREDITS_PER_SECOND,
-    plans: {
-      annual: { label: "Annual", price: "$5/mo", href: "/checkout/plan?plan=basic&billing=annual" },
-      monthly: { label: "Monthly", price: "$7/mo", href: "/checkout/plan?plan=basic&billing=monthly" },
-    },
+    pricingUrl: "/pricing",
   };
 }
 
@@ -86,10 +83,7 @@ function imageTrialPaywallPayload({ imageGensUsed, imageMonthlyLimit }) {
     message: `Not enough credits. You have used ${imageMonthlyLimit} included image generations. Upgrade to continue.`,
     imageGensUsed,
     imageMonthlyLimit,
-    plans: {
-      annual: { label: "Annual", price: "$5/mo", href: "/checkout/plan?plan=basic&billing=annual" },
-      monthly: { label: "Monthly", price: "$7/mo", href: "/checkout/plan?plan=basic&billing=monthly" },
-    },
+    pricingUrl: "/pricing",
   };
 }
 
@@ -105,10 +99,7 @@ function freeDailyLimitPayload({ kind, used, limit, resetAt }) {
     freeLimit: limit,
     freeRemaining: Math.max(0, limit - used),
     resetAt,
-    plans: {
-      annual: { label: "Annual", price: "$5/mo", href: "/checkout/plan?plan=basic&billing=annual" },
-      monthly: { label: "Monthly", price: "$7/mo", href: "/checkout/plan?plan=basic&billing=monthly" },
-    },
+    pricingUrl: "/pricing",
   };
 }
 

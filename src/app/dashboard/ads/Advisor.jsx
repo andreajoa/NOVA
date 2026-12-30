@@ -14,7 +14,7 @@ export default function Advisor({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [text, ask] = useState(
-      "Como melhorar minha oferta e testar a primeira campanha?",
+      "How can I improve my offer and test my first campaign?",
     );
   const latest = messages.at(-1);
   async function consult(event) {
@@ -22,7 +22,7 @@ export default function Advisor({
     if (busy) return;
     const f = new FormData(event.currentTarget);
     if (!f.get("site") && (f.get("other") || f.get("second"))) {
-      fail("Informe sua página para comparar.");
+      fail("Enter your page to compare offers.");
       return;
     }
     wait(true);
@@ -47,7 +47,7 @@ export default function Advisor({
         }),
       });
       const j = await r.json();
-      if (!r.ok) throw Error(j.error || "Não foi possível analisar.");
+      if (!r.ok) throw Error(j.error || "Could not analyze the page.");
       set([...messages.slice(-5), { ...j, question }]);
       ask("");
     } catch (e) {
@@ -58,49 +58,49 @@ export default function Advisor({
   }
   return (
     <section>
-      <h2>Estratégia de campanha</h2>
+      <h2>Campaign strategy</h2>
       <p>
-        Compare sua página com até duas ofertas públicas. O assistente usa o
-        último relatório desta conta e não altera campanhas.
+        Compare your page with up to two public offers. The advisor uses the
+        latest report for this account and cannot change campaigns.
       </p>
       <p>
-        A pergunta, o histórico recente, os dados públicos das páginas e os
-        resultados agregados podem ser enviados ao Workers AI. Não inclua dados
-        pessoais ou credenciais.
+        Your question, recent history, public page data and aggregate
+        results may be sent to Workers AI. Do not include personal
+        information or credentials.
       </p>
       <form onSubmit={consult}>
         <div className={s.grid}>
           <label>
-            Seu produto ou site
+            Your product or website
             <input
               type="url"
               name="site"
               defaultValue={draft.link || ""}
-              placeholder="https://sualoja.com/produto"
+              placeholder="https://example.com/product"
             />
           </label>
           <label>
-            Concorrente 1
+            Competitor 1
             <input type="url" name="other" placeholder="https://…" />
           </label>
           <label>
-            Concorrente 2
+            Competitor 2
             <input type="url" name="second" placeholder="https://…" />
           </label>
         </div>
         <div className={s.grid}>
           <label>
-            Objetivo
+            Objective
             <select name="goal" defaultValue={goal}>
-              <option value="sale">Vendas</option>
-              <option value="traffic">Visitas</option>
-              <option value="lead">Cadastros</option>
+              <option value="sale">Sales</option>
+              <option value="traffic">Website visits</option>
+              <option value="lead">Leads</option>
               <option value="whatsapp">WhatsApp</option>
-              <option value="booking">Agendamentos</option>
+              <option value="booking">Bookings</option>
             </select>
           </label>
           <label>
-            Orçamento diário em {currency || "BRL"}
+            Daily budget in {currency || "BRL"}
             <input
               name="daily"
               type="number"
@@ -114,15 +114,15 @@ export default function Advisor({
         </div>
         {latest && (
           <>
-            <h2>Diagnóstico das páginas</h2>
+            <h2>Page diagnostics</h2>
             <p>
-              Os pontos mostram sinais encontrados na leitura pública. Não medem
-              vendas ou investimento dos concorrentes.
+              Scores reflect signals found on public pages. They do not measure
+              competitor sales or ad spend.
             </p>
             <div className={s.grid}>
               {latest.sites.map((site, i) => (
                 <article key={i}>
-                  <strong>{i ? "Concorrente " + i : "Sua página"}</strong>
+                  <strong>{i ? "Competitor " + i : "Your page"}</strong>
                   {site ? (
                     <>
                       <h3>
@@ -139,13 +139,13 @@ export default function Advisor({
                       ))}
                       {i > 0 && latest.comparison[i - 1]?.length > 0 && (
                         <p>
-                          Vantagem observada em{" "}
+                          Stronger signals for{" "}
                           {latest.comparison[i - 1].join(", ")}.
                         </p>
                       )}
                     </>
                   ) : (
-                    <p>Página indisponível para leitura.</p>
+                    <p>Could not read this page.</p>
                   )}
                 </article>
               ))}
@@ -156,11 +156,11 @@ export default function Advisor({
           <article key={i}>
             <strong>{m.question}</strong>
             <p style={{ whiteSpace: "pre-wrap" }}>{m.answer}</p>
-            <small>{m.provider} · Somente orientação</small>
+            <small>{m.provider} · Advice only</small>
           </article>
         ))}
         <label>
-          Pergunte à NOVA
+          Ask NOVA
           <textarea
             className="w-full rounded-xl border border-white/20 p-3"
             rows={3}
@@ -172,7 +172,7 @@ export default function Advisor({
         </label>
         <output aria-live="polite">{error}</output>
         <button className={s.primary} disabled={busy}>
-          {busy ? "Analisando…" : "Analisar e responder"}
+          {busy ? "Analyzing…" : "Analyze and respond"}
         </button>
         <button
           disabled={busy}
@@ -188,7 +188,7 @@ export default function Advisor({
             go();
           }}
         >
-          Preparar campanha
+          Prepare campaign
         </button>
       </form>
     </section>

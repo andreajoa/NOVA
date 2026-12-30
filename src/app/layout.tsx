@@ -4,9 +4,6 @@ import Script from "next/script";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import TopNav from "@/components/TopNav";
-import PromoPopup from "@/components/PromoPopup";
-import GeneratePaywallProvider from "@/components/GeneratePaywallProvider";
-import StructuredData from "@/components/StructuredData";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -24,11 +21,11 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   title: {
-    default: "NOVA — Product video ads with AI",
+    default: "NOVA — Ads for Facebook and Instagram",
     template: "%s | NOVA",
   },
   description:
-    "Turn your product link into a video ad for Instagram and Facebook. Preview it for free.",
+    "Manage Meta ad campaigns, budgets and attributed purchases with NOVA Ads.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -41,10 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <body className="min-h-full flex flex-col bg-[#050505] font-sans text-[#F5F5F0]">
           <GoogleAnalytics />
           <TopNav />
-          <StructuredData />
           {children}
-          <GeneratePaywallProvider />
-          <PromoPopup />
           <Script src="/painel-t.js" strategy="afterInteractive" />
         </body>
       </html>

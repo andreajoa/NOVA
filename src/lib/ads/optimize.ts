@@ -67,7 +67,7 @@ export async function renew(owner: string, account: string, data: Metric[]) {
     const original = base ? JSON.parse(String(base.payload_json)) : {};
     const host = new URL(p.link).hostname;
     const week = Math.floor(Date.now() / 604800000);
-    const intro = ["Conheça", "Veja de perto", "Descubra", "Em destaque"];
+    const intro = ["Meet", "Take a closer look at", "Discover", "In the spotlight —"];
     const payload = motionPayloadSchema.safeParse({
       ...original,
       brandName: original.brandName || host.slice(0, 60),
@@ -81,7 +81,7 @@ export async function renew(owner: string, account: string, data: Metric[]) {
       imageUrl: original.imageUrl || p.image || "",
       ratio: original.ratio || "9:16",
       templateId: week % 2 ? "product-orbit-3d" : "kinetic-hook",
-      ctaText: p.goal === "sale" ? "Ver produto" : "Saiba mais",
+      ctaText: p.goal === "sale" ? "View product" : "Learn more",
       offerBadge: "",
       proofMetricLabel: "",
       proofMetricValue: "",
@@ -91,7 +91,7 @@ export async function renew(owner: string, account: string, data: Metric[]) {
       `INSERT OR IGNORE INTO ad_creatives(id,user_id,title,template_id,ratio,payload_json,status,meta_status) VALUES(?,?,?,?,?,?,'draft','PAUSED') RETURNING id`,
       "renew-" + id + "-" + week,
       owner,
-      "Nova versão · " + p.name,
+      "New version · " + p.name,
       payload.data.templateId,
       payload.data.ratio,
       JSON.stringify(payload.data),

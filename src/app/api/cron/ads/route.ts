@@ -1,3 +1,4 @@
+import { managedAccounts } from "@/lib/ads/access";
 import {redistribute} from "@/lib/ads/optimize";
 import { safeEqual } from "@/lib/ad-engine/crypto";
 import { rows, setup } from "@/lib/ads/storage";
@@ -11,9 +12,7 @@ export async function GET(req: Request) {
   )
     return new Response(null, { status: 401 });
   await setup();
-  const accounts = await rows(
-    "SELECT DISTINCT user_id,ad_account_id FROM ad_meta_accounts WHERE status='connected' AND ad_account_id!='act_pending' ORDER BY COALESCE(last_sync_at,'') LIMIT 12",
-  );
+  const accounts = await rows(managedAccounts);
   let synced = 0,
     failed = 0;
   for (const a of accounts) {

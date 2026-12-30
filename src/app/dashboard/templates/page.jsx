@@ -142,10 +142,7 @@ function normalizeUpgrade(data) {
       data?.message && !String(data.message).toLowerCase().includes("forbidden")
         ? data.message
         : "Not enough credits. Upgrade to continue.",
-    plans: data?.plans || {
-      annual: { label: "Annual", price: "$5/mo", href: "/checkout/plan?plan=basic&billing=annual" },
-      monthly: { label: "Monthly", price: "$7/mo", href: "/checkout/plan?plan=basic&billing=monthly" },
-    },
+    pricingUrl: "/pricing",
   };
 }
 

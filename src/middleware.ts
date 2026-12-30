@@ -1,3 +1,4 @@
+import { access, paidPath, adsOnly } from "@/lib/ads/access";
 import { novaOrigin } from "@/lib/ads/origin";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -8,15 +9,11 @@ const isPublicRoute = createRouteMatcher([
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/api/webhooks(.*)",
-  "/api/landing-page(.*)",
-  "/api/ad-engine/scan",
-  "/api/product-ad/analyze",
   "/api/ad-engine/render/callback",
   "/api/ad-engine/shopify/webhooks",
   "/api/ad-engine/unsubscribe",
   "/api/ad-engine/prospector-preview",
   "/api/cron(.*)",
-  "/ad-audit(.*)",
   "/solutions(.*)",
   "/vs(.*)",
   "/guides(.*)",
@@ -29,9 +26,6 @@ const isPublicRoute = createRouteMatcher([
   "/cookies(.*)",
   "/explore(.*)",
   "/originals(.*)",
-  "/generate(.*)",
-  "/product-ad-generator(.*)",
-  "/brandkit(.*)",
   "/claude(.*)",
   "/api/claude(.*)",
   "/sitemap.xml",
@@ -46,6 +40,24 @@ const isPublicRoute = createRouteMatcher([
 ]);
 
 const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
+  const path = req.nextUrl.pathname;
+  if (paidPath(path)) {
+    const {userId} = await auth();
+    const api = path.startsWith("/api/");
+    const pricing = new URL("/pricing", novaOrigin(req));
+    if (!userId) return api ? NextResponse.json({error:"Entre para continuar."},{status:401}) : NextResponse.redirect(pricing);
+    try {
+      const tier = await access(userId);
+      if (tier === "none" || (tier === "legacy" && adsOnly(path))) {
+        return api ? NextResponse.json({error:"Assinatura NOVA Ads necessária."},{status:402}) : NextResponse.redirect(pricing);
+      }
+      if (tier === "ads" && (path === "/dashboard" || path === "/dashboard/free"))
+        return NextResponse.redirect(new URL("/dashboard/ads", novaOrigin(req)));
+    } catch {
+      return NextResponse.json({error:"Não foi possível conferir a assinatura. Tente novamente."},{status:503});
+    }
+    return;
+  }
   if (!isPublicRoute(req)) {
     // Keep the editor and checkout return path on the same origin as the preview.
     if (/^\/(dashboard|checkout)(\/|$)/.test(req.nextUrl.pathname) && !(await auth()).userId) {
@@ -66,12 +78,9 @@ const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
 function shouldBypassClerk(pathname: string): boolean {
   return (
     pathname.startsWith("/api/webhooks") ||
-    pathname === "/api/ad-engine/scan" ||
-    pathname === "/api/product-ad/analyze" ||
     pathname === "/api/ad-engine/render/callback" ||
     pathname === "/api/ad-engine/shopify/webhooks" ||
     pathname === "/api/ad-engine/unsubscribe" ||
-    pathname === "/api/ad-engine/prospector-preview" ||
     pathname.startsWith("/api/cron") ||
     pathname === "/painel" ||
     pathname.startsWith("/painel/") ||

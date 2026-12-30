@@ -15,7 +15,7 @@ const MENU_GROUPS = [
       {
         title: "Motion Ad Engine",
         items: [
-          { label: "Free URL Ad Audit", href: "/ad-audit", path: "/ad-audit", accent: true },
+          { label: "URL Ad Audit", href: "/ad-audit", path: "/ad-audit", accent: true },
           { label: "NOVA Ads", href: "/dashboard/ads", path: "/dashboard/ads" },
           { label: "Motion Studio Workspace", href: "/dashboard/ad-engine", path: "/dashboard/ad-engine" },
           { label: "Video templates", href: "/dashboard/ad-engine?tab=studio", path: "/dashboard/ad-engine?tab=studio" },
@@ -82,7 +82,6 @@ const MENU_GROUPS = [
       {
         title: "Generate",
         items: [
-          { label: "Generate Free Now", href: "/dashboard/free", path: "/dashboard/free" },
           { label: "Generate Image", href: "/dashboard/models", path: "/dashboard/models" },
           { label: "Generate Video", href: "/dashboard/generate", path: "/dashboard/generate" },
           { label: "UGC & Viral Templates", href: "/dashboard/viral-templates", path: "/dashboard/viral-templates" },
@@ -179,7 +178,7 @@ function MegaPanel({ group, pathname, closeMenu }) {
             onClick={closeMenu}
             className="mt-5 inline-flex rounded-xl bg-[#D7FF00] px-4 py-2.5 text-sm font-medium text-[#050505] no-underline transition hover:bg-[#c7ef00]"
           >
-            Free Ad Audit →
+            Ad Audit →
           </Link>
         </div>
 
@@ -220,7 +219,7 @@ export default function TopNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const currentGroup = MENU_GROUPS.find((group) => group.key === openMenu);
-  if (pathname === "/" || pathname.startsWith("/sign-")) return null;
+  if (pathname === "/" || pathname === "/pricing" || pathname.startsWith("/sign-")) return null;
 
   return (
     <nav className="sticky top-0 z-[100] border-b border-white/10 bg-[#10120f]/95 backdrop-blur-2xl">
@@ -272,7 +271,7 @@ export default function TopNav() {
             href="/ad-audit"
             className="ml-2 rounded-xl border border-[#D7FF00]/40 bg-[#D7FF00]/10 px-4 py-2 text-sm font-medium text-[#D7FF00] no-underline transition hover:bg-[#D7FF00] hover:text-[#050505]"
           >
-            Free Ad Audit
+            Ad Audit
           </Link>
         </div>
 
@@ -289,7 +288,7 @@ export default function TopNav() {
               href="/sign-up"
               className="rounded-xl bg-[#D7FF00] px-4 py-2.5 text-[11px] font-black uppercase tracking-[.12em] text-[#050505] no-underline transition hover:bg-[#c7ef00] md:px-5"
             >
-              Start Free
+              View plans
             </Link>
           </Show>
 
@@ -340,7 +339,7 @@ export default function TopNav() {
               onClick={() => setMobileOpen(false)}
               className="flex items-center justify-between rounded-2xl bg-[#D7FF00] px-5 py-4 text-xs font-black uppercase tracking-[.14em] text-[#050505] no-underline"
             >
-              <span>Run Free URL Ad Audit</span>
+              <span>Run URL Ad Audit</span>
               <span>→</span>
             </Link>
 
