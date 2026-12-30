@@ -219,7 +219,7 @@ export default function TopNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const currentGroup = MENU_GROUPS.find((group) => group.key === openMenu);
-  if (pathname === "/" || pathname === "/pricing" || pathname.startsWith("/sign-")) return null;
+  if (pathname === "/" || pathname === "/pricing" || pathname.startsWith("/start") || pathname.startsWith("/sign-")) return null;
 
   return (
     <nav className="sticky top-0 z-[100] border-b border-white/10 bg-[#10120f]/95 backdrop-blur-2xl">

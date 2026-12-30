@@ -48,8 +48,30 @@ test("Public pricing in both languages hides checkout until enabled", async()=>{
     const open=renderToStaticMarkup(await OfferPage({pricing:true,pt}));
     assert.equal(open.match(/checkout\/plan/g)?.length,3);
     for(const amount of [19,29,49]) assert.match(open,new RegExp(amount+"[.,]95"));
+    for(const days of [14,28,56]) assert.match(open,new RegExp(days+"\\s+(?:days|dias)"));
   }
   delete process.env.NOVA_ADS_CHECKOUT;
+});
+
+test("Crush-style /start visitor funnel is public, bilingual and keeps checkout gated", async()=>{
+  const require=createRequire(import.meta.url);
+  const {cleanPublicUrl,extractDomain,guardrailNumbers,perDayCents}=require("../src/lib/ads/blueprint.ts");
+  assert.equal(paidPath("/start"),false);
+  assert.equal(cleanPublicUrl("mystore.com/item"),"https://mystore.com/item");
+  assert.equal(cleanPublicUrl("javascript:alert(1)"),"");
+  assert.equal(extractDomain("https://www.mystore.com/p/1"),"mystore.com");
+  assert.deepEqual(guardrailNumbers(30),{daily:30,dailyMax:45,monthlyRef:900,minSpend:90});
+  assert.equal(perDayCents(1995,2),143);
+  assert.equal(perDayCents(2995,4),107);
+  assert.equal(perDayCents(4995,8),89);
+  const StartFunnel=require("../src/components/StartFunnel.tsx").default;
+  const React=require("react");
+  const {renderToStaticMarkup}=require("react-dom/server");
+  const enHtml=renderToStaticMarkup(React.createElement(StartFunnel,{pt:false,live:false,initialUrl:""}));
+  assert.match(enHtml,/What do you want Meta ads to bring you/);
+  assert.doesNotMatch(enHtml,/checkout\/plan/);
+  const ptHtml=renderToStaticMarkup(React.createElement(StartFunnel,{pt:true,live:false,initialUrl:""}));
+  assert.match(ptHtml,/O que você quer que os anúncios na Meta tragam/);
 });
 
 test("Server distinguishes visitors, unpaid, legacy, paid and database outage",async()=>{

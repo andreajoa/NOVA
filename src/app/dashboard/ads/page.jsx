@@ -1,6 +1,7 @@
 "use client";
 import { productScanBody } from "@/lib/ads/product-scan";
 import { latestActivity } from "@/lib/ads/activity";
+import { BLUEPRINT_STORAGE_KEY } from "@/lib/ads/blueprint";
 import SaleLinks from "./SaleLinks";
 import Advisor from "./Advisor";
 import MetaAccess from "./MetaAccess";
@@ -71,6 +72,28 @@ export default function Ads() {
     set(await r.json());
   }
   useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(BLUEPRINT_STORAGE_KEY);
+      if (saved) {
+        const bp = JSON.parse(saved);
+        if (["sale", "lead", "whatsapp", "booking", "traffic"].includes(bp.goal))
+          aim(bp.goal);
+        if (bp.goal === "sale" && ["manual", "assist", "auto"].includes(bp.mode))
+          choose(bp.mode);
+        if (bp.url || bp.daily) {
+          prepare((prev) => ({
+            ...prev,
+            ...(typeof bp.url === "string" && bp.url ? { link: bp.url } : {}),
+            ...(Number.isFinite(Number(bp.daily)) && Number(bp.daily) > 0
+              ? { daily: Number(bp.daily) }
+              : {}),
+          }));
+        }
+        window.sessionStorage.removeItem(BLUEPRINT_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
     Promise.resolve()
       .then(refresh)
       .catch((e) => notify(e.message));
