@@ -2,13 +2,13 @@
 export default function SaleLinks({ id, act, busy, currency, connected }) {
   return (
     <details className="my-4">
-      <summary className="cursor-pointer">Atribuição de vendas</summary>
-      <p>Identificador do anúncio para o atendimento e a loja</p>
+      <summary className="cursor-pointer">Sales attribution</summary>
+      <p>Ad identifier for chat support and your store</p>
       <code>{id}</code>
       <h3>FlowNexa</h3>
       <p>
-        Registre apenas pedidos pagos fechados na conversa. Reutilize o mesmo ID
-        usado na integração para evitar duplicação.
+        Record only paid orders closed in chat. Reuse the same order ID sent by
+        the integration to avoid duplicates.
       </p>
       <form
         method="post"
@@ -18,11 +18,11 @@ export default function SaleLinks({ id, act, busy, currency, connected }) {
             f = new FormData(form);
           if (
             !confirm(
-              "Confirmar venda de " +
+              "Confirm paid sale of " +
                 currency +
                 " " +
                 f.get("amount") +
-                "? Pode influenciar a gestão do orçamento.",
+                "? This may affect budget optimization.",
             )
           )
             return;
@@ -37,7 +37,7 @@ export default function SaleLinks({ id, act, busy, currency, connected }) {
         }}
       >
         <label>
-          ID único do pedido
+          Unique order ID
           <input
             required
             name="event"
@@ -46,7 +46,7 @@ export default function SaleLinks({ id, act, busy, currency, connected }) {
           />
         </label>
         <label>
-          Valor pago em {currency}
+          Amount paid in {currency}
           <input
             required
             type="number"
@@ -56,13 +56,13 @@ export default function SaleLinks({ id, act, busy, currency, connected }) {
             max="100000000"
           />
         </label>
-        <button disabled={busy}>Registrar venda paga</button>
+        <button disabled={busy}>Record paid sale</button>
       </form>
       <h3>NovaMail</h3>
       <p>
-        Cadastre este endereço para o evento order.created na NovaMail. Vincule
-        o ID da campanha de e-mail que recupera vendas deste anúncio. Use apenas
-        uma campanha exclusiva por anúncio.
+        Register this URL for the order.created event in NovaMail. Link the
+        email campaign ID that recovers sales for this ad. Use one dedicated
+        campaign per ad.
       </p>
       <code>
         https://www.novvideos.online/api/webhooks/nova-orders?campaign={id}
@@ -84,11 +84,11 @@ export default function SaleLinks({ id, act, busy, currency, connected }) {
         }}
       >
         <label>
-          ID da campanha na NovaMail
+          NovaMail campaign ID
           <input required name="broadcast" />
         </label>
         <label>
-          Segredo do webhook NovaMail
+          NovaMail webhook secret
           <input
             type="password"
             autoComplete="new-password"
@@ -97,7 +97,7 @@ export default function SaleLinks({ id, act, busy, currency, connected }) {
           />
         </label>
         <button disabled={busy}>
-          {connected ? "Atualizar vínculo" : "Vincular campanha"}
+          {connected ? "Update link" : "Link campaign"}
         </button>
         {connected && (
           <button
@@ -105,7 +105,7 @@ export default function SaleLinks({ id, act, busy, currency, connected }) {
             disabled={busy}
             onClick={() => act("unlinkMail", { id })}
           >
-            Remover vínculo
+            Remove link
           </button>
         )}
       </form>

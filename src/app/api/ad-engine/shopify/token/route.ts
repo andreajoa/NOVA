@@ -22,8 +22,8 @@ class Problem extends Error {
 }
 async function user() {
   const { userId } = await auth();
-  if (!userId) throw new Problem(401, "Entre novamente na NOVA.");
-  if (!isD1Configured()) throw new Problem(503, "Armazenamento indisponível.");
+  if (!userId) throw new Problem(401, "Sign in to NOVA again.");
+  if (!isD1Configured()) throw new Problem(503, "Storage unavailable.");
   await setup();
   return userId;
 }
@@ -31,7 +31,7 @@ function failure(e: unknown) {
   return e instanceof Problem
     ? reply({ error: e.message }, e.status)
     : reply(
-        { error: "Não foi possível sincronizar a loja. Tente novamente." },
+        { error: "Could not sync the store. Please try again." },
         502,
       );
 }
@@ -51,7 +51,7 @@ function domain(input: string) {
   )
     throw new Problem(
       400,
-      "Use loja.myshopify.com ou admin.shopify.com/store/loja.",
+      "Use mystore.myshopify.com or admin.shopify.com/store/mystore.",
     );
   return host;
 }
@@ -140,12 +140,12 @@ async function page(
   if (res.status === 401)
     throw new Problem(
       401,
-      "Token inválido ou expirado. Gere outro na Shopify e reconecte a loja.",
+      "Invalid or expired token. Generate a new one in Shopify and reconnect the store.",
     );
   if (res.status === 429)
     throw new Problem(
       429,
-      "Limite temporário da Shopify. Tente novamente em alguns minutos.",
+      "Temporary Shopify rate limit. Try again in a few minutes.",
     );
   const json = await res.json().catch(() => null);
   if (
@@ -158,16 +158,16 @@ async function page(
     throw new Problem(
       403,
       sales
-        ? "Confira read_orders e o acesso aos dados de jornada do cliente no app da Shopify."
-        : "O app precisa da permissão read_products para importar o catálogo.",
+        ? "Check read_orders and customer journey access in your Shopify app."
+        : "The app requires read_products permission to import the catalog.",
     );
   if (!res.ok || json?.errors?.length || !json?.data)
     throw new Problem(
       502,
-      "A Shopify não confirmou a consulta. Confira a loja e tente novamente.",
+      "Shopify did not confirm the request. Check the store and try again.",
     );
   if (!sales && domain(json.data.shop.myshopifyDomain) !== shop)
-    throw new Problem(400, "O endereço não corresponde à loja do token.");
+    throw new Problem(400, "Store address does not match the token's store.");
   return z
     .object({
       nodes: z.array(z.unknown()),
@@ -201,12 +201,12 @@ export async function POST(req: Request) {
       (req.headers.has("origin") &&
         req.headers.get("origin") !== novaOrigin(req))
     )
-      return reply({ error: "Origem inválida." }, 403);
+      return reply({ error: "Invalid origin." }, 403);
     const owner = await user();
     const parsed = body.safeParse(await req.json().catch(() => null));
     if (!parsed.success)
       return reply(
-        { error: "Confira o endereço e o token de acesso da Admin API." },
+        { error: "Check the store address and Admin API access token." },
         400,
       );
     const { action, token: provided } = parsed.data;
@@ -218,7 +218,7 @@ export async function POST(req: Request) {
       owner,
     );
     if (action !== "connect" && !existing)
-      return reply({ error: "Loja não conectada." }, 404);
+      return reply({ error: "Store not connected." }, 404);
     if (action === "disconnect") {
       await rows(
         "DELETE FROM ad_stores WHERE id=? AND user_id=? AND provider='shopify_token'",
@@ -232,7 +232,7 @@ export async function POST(req: Request) {
         ? provided
         : decryptToken(String(existing.access_token_enc));
     if (!token)
-      return reply({ error: "Informe o token de acesso da Admin API." }, 400);
+      return reply({ error: "Enter the Admin API access token." }, 400);
     const sales = action === "orders";
     let count = 0,
       after: string | null =

@@ -32,12 +32,12 @@ export async function connectMeta(owner: string, raw: unknown, key: unknown) {
   const info = await response.json().catch(() => null);
   if (!response.ok || info?.id !== account || info.account_status !== 1)
     throw new Notice(
-      "Confira o ID da conta ativa, a validade do token e as permissões na Meta.",
+      "Check the active ad account ID, token validity and Meta permissions.",
     );
   if (!["BRL", "USD", "EUR", "GBP", "AUD", "CAD"].includes(info.currency))
-    throw new Notice("Moeda da conta ainda não suportada.");
+    throw new Notice("Account currency is not supported yet.");
   const encrypted = encryptToken(token);
-  if (!encrypted) throw new Notice("Armazenamento indisponível.");
+  if (!encrypted) throw new Notice("Storage unavailable.");
   await rows(
     `INSERT INTO ad_meta_accounts(id,user_id,ad_account_id,account_name,currency,access_token_enc,status)
  VALUES(COALESCE((SELECT id FROM ad_meta_accounts WHERE user_id=? AND ad_account_id=? LIMIT 1),?),?,?,?,?,?,'connected')
@@ -62,7 +62,7 @@ export async function disconnectMeta(owner: string, raw: unknown) {
   );
   if (active.length)
     throw new Notice(
-      "Aguarde as operações e volte as campanhas para o modo manual antes de desconectar.",
+      "Wait for active operations to finish and switch campaigns to manual mode before disconnecting.",
     );
   await rows(
     "DELETE FROM ad_meta_accounts WHERE user_id=? AND ad_account_id=?",

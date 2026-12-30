@@ -45,16 +45,16 @@ const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
     const {userId} = await auth();
     const api = path.startsWith("/api/");
     const pricing = new URL("/pricing", novaOrigin(req));
-    if (!userId) return api ? NextResponse.json({error:"Entre para continuar."},{status:401}) : NextResponse.redirect(pricing);
+    if (!userId) return api ? NextResponse.json({error:"Sign in to continue."},{status:401}) : NextResponse.redirect(pricing);
     try {
       const tier = await access(userId);
       if (tier === "none" || (tier === "legacy" && adsOnly(path))) {
-        return api ? NextResponse.json({error:"Assinatura NOVA Ads necessária."},{status:402}) : NextResponse.redirect(pricing);
+        return api ? NextResponse.json({error:"NOVA Ads subscription required."},{status:402}) : NextResponse.redirect(pricing);
       }
       if (tier === "ads" && (path === "/dashboard" || path === "/dashboard/free"))
         return NextResponse.redirect(new URL("/dashboard/ads", novaOrigin(req)));
     } catch {
-      return NextResponse.json({error:"Não foi possível conferir a assinatura. Tente novamente."},{status:503});
+      return NextResponse.json({error:"Could not verify subscription. Please try again."},{status:503});
     }
     return;
   }

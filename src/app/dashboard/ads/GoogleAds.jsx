@@ -22,10 +22,10 @@ export default function GoogleAds({ connected,oauth }) {
         }),
       });
       const j = await r.json();
-      status(j.error || j.created || (r.ok?"Últimos 7 dias":"Acesso indisponível"));
+      status(j.error || j.created || (r.ok?"Last 7 days":"Access unavailable"));
       show(j.rows || []);
     } catch {
-      status("Consulte o Google Ads antes de repetir.");
+      status("Check Google Ads before retrying.");
     } finally {
       form.querySelectorAll('input[type="password"]').forEach(el=>{el.value=""}); wait(false);
     }
@@ -34,43 +34,43 @@ export default function GoogleAds({ connected,oauth }) {
     <>
       <h2>Google Ads</h2>
       {oauth&&<a href="/api/ads/google">
-        {connected ? "Reconectar" : "Conectar"} Google Ads ↗
+        {connected ? "Reconnect" : "Connect"} Google Ads ↗
       </a>}
-      {connected&&<button type="button" onClick={()=>toggle(!direct)}>{direct?"Usar conta conectada":"Usar acesso temporário"}</button>}
+      {connected&&<button type="button" onClick={()=>toggle(!direct)}>{direct?"Use connected account":"Use temporary credentials"}</button>}
       {(connected||direct) && (
         <form method="post" autoComplete="off" onSubmit={submit}>
           {direct&&<>
-          <p>Consulta ou criação pausada com suas próprias credenciais de API. Os tokens são usados somente nesta operação.</p>
-          <label>Token de acesso OAuth do Google Ads<input type="password" autoComplete="new-password" name="access" required /></label>
-          <label>Developer token do Google Ads<input type="password" autoComplete="new-password" name="developer" required /></label>
+          <p>Run a report or create a paused draft using your own API credentials. Tokens are used only for this request.</p>
+          <label>Google Ads OAuth access token<input type="password" autoComplete="new-password" name="access" required /></label>
+          <label>Google Ads developer token<input type="password" autoComplete="new-password" name="developer" required /></label>
           </>}
-          <label>ID da conta administradora, se aplicável<input name="manager" pattern="[0-9]{10}" /></label>
+          <label>Manager account ID (if applicable)<input name="manager" pattern="[0-9]{10}" /></label>
           <label>
-            Conta Google Ads
+            Google Ads customer ID
             <input name="customer" required pattern="[0-9]{10}" />
           </label>
           <button disabled={busy} value="report" formNoValidate>
-            Consultar resultados
+            Fetch results
           </button>
           {results.map((r) => (
             <p key={r.campaign.id}>
               {r.campaign.name} · {r.campaign.status} ·{" "}
               {r.customer.currencyCode} {Number(r.metrics.costMicros) / 1e6} ·{" "}
-              {r.metrics.conversions} conversões
+              {r.metrics.conversions} conversions
             </p>
           ))}
           <details>
-            <summary>Nova campanha de pesquisa</summary>
+            <summary>New Search campaign</summary>
             {[
-              ["name", "Nome"],
-              ["keyword", "Palavra-chave"],
-              ["url", "Destino HTTPS"],
-              ["budget", "Valor diário na moeda da conta"],
-              ["h", "Título 1"],
-              ["h", "Título 2"],
-              ["h", "Título 3"],
-              ["d", "Descrição 1"],
-              ["d", "Descrição 2"],
+              ["name", "Name"],
+              ["keyword", "Keyword"],
+              ["url", "HTTPS destination"],
+              ["budget", "Daily budget in account currency"],
+              ["h", "Headline 1"],
+              ["h", "Headline 2"],
+              ["h", "Headline 3"],
+              ["d", "Description 1"],
+              ["d", "Description 2"],
             ].map(([name, label]) => (
               <label key={label}>
                 {label}
@@ -82,16 +82,16 @@ export default function GoogleAds({ connected,oauth }) {
               </label>
             ))}
             <select name="country">
-              <option value="2076">Brasil</option>
-              <option value="2840">Estados Unidos</option>
+              <option value="2840">United States</option>
+              <option value="2076">Brazil</option>
               <option value="2620">Portugal</option>
             </select>
             <label>
-              <input type="checkbox" required /> Não é publicidade política da
-              UE.
+              <input type="checkbox" required /> Does not contain EU political
+              advertising.
             </label>
             <button disabled={busy} value="draft">
-              Validar e criar pausada
+              Validate and create paused
             </button>
           </details>
           <output>{msg}</output>

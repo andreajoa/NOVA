@@ -15,8 +15,8 @@ function failure(e: unknown) {
         e instanceof Notice
           ? e.message
           : e instanceof z.ZodError
-            ? "Confira os campos, a moeda, os limites e o pixel."
-            : "Não foi possível confirmar a operação. Confira o histórico antes de repetir.",
+            ? "Check the fields, currency, limits and pixel ID."
+            : "Could not confirm the operation. Check the activity log before retrying.",
     },
     { status: e instanceof Notice || e instanceof z.ZodError ? 400 : 503 },
   );
@@ -91,19 +91,19 @@ export async function POST(req: Request) {
     if(["mailLink","unlinkMail","recordSale"].includes(b.action)){
       const id=z.uuid().parse(b.id)
       const [plan]=await rows("SELECT config FROM nova_ads WHERE id=? AND owner=?",id,u)
-      if(!plan)throw new Notice("Campanha não localizada.")
+      if(!plan)throw new Notice("Campaign not found.")
       if(b.action==="recordSale"){
         const event=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).parse(b.event)
         const amount=z.number().positive().max(1e8).multipleOf(0.01).parse(b.amount)
         const inserted=await rows("INSERT OR IGNORE INTO nova_sales(source,event,id,amount,currency) VALUES('flownexa',?,?,?,?) RETURNING event",event,id,amount,JSON.parse(String(plan.config)).currency)
-        if(!inserted.length)throw new Notice("Este pedido já foi registrado.")
+        if(!inserted.length)throw new Notice("This order has already been recorded.")
       }else if(b.action==="unlinkMail"){
         await rows("DELETE FROM nova_channels WHERE owner=? AND channel=?",u,"mail:"+id)
       }else{
         const broadcast=z.string().trim().regex(/^[A-Za-z0-9_-]{1,128}$/).parse(b.broadcast)
         const key=z.string().trim().regex(/^whsec_[A-Za-z0-9+/=_-]{16,256}$/).parse(b.key)
         const enc=encryptToken(JSON.stringify({broadcast,key}))
-        if(!enc)throw new Notice("Configuração de chaves indisponível")
+        if(!enc)throw new Notice("Encryption key configuration unavailable.")
         await rows("INSERT OR REPLACE INTO nova_channels VALUES(?,?,?)",u,"mail:"+id,enc)
       }
       return Response.json({ok:true})
@@ -112,7 +112,7 @@ export async function POST(req: Request) {
       const channel = z.enum(["flownexa", "novamail"]).parse(b.channel);
       const secret = makeId("key") + makeId("ads");
       const enc = encryptToken(secret);
-      if (!enc) throw new Notice("Configuração de chaves indisponível");
+      if (!enc) throw new Notice("Encryption key configuration unavailable.");
       await rows(
         "INSERT OR REPLACE INTO nova_channels VALUES(?,?,?)",
         u,
@@ -135,12 +135,12 @@ export async function POST(req: Request) {
           )
         ).length
       )
-        throw new Notice("Vídeo não disponível");
+        throw new Notice("Video unavailable.");
       if (p.goal === "whatsapp" && new URL(p.link).hostname !== "wa.me")
-        throw new Notice("Use https://wa.me/ seguido do número");
+        throw new Notice("Use https://wa.me/ followed by the phone number.");
       const id = z.uuid().parse(b.id);
       if (p.mode === "auto" && b.authorized !== true)
-        throw new Notice("Confirme as regras antes de continuar");
+        throw new Notice("Confirm the automation rules before continuing.");
       const inserted = await rows(
         "INSERT OR IGNORE INTO nova_ads(id,owner,account,config,state,updated) SELECT ?,?,?,?,'{}',CURRENT_TIMESTAMP WHERE EXISTS(SELECT 1 FROM ad_meta_accounts WHERE user_id=? AND ad_account_id=? AND currency=?) RETURNING id",
         id,
@@ -152,7 +152,7 @@ export async function POST(req: Request) {
         p.currency,
       );
       if (!inserted.length)
-        throw new Notice("Confira a conta ou retome o rascunho já criado");
+        throw new Notice("Check the ad account or resume the existing draft.");
       await manage(u, id, "build");
     } else {
       const id = z.uuid().parse(b.id),
@@ -164,7 +164,7 @@ export async function POST(req: Request) {
         u,
         id,
       );
-      if (!p) throw new Notice("Campanha não localizada");
+      if (!p) throw new Notice("Campaign not found.");
       await manage(
         u,
         id,

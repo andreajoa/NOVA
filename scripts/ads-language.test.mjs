@@ -56,3 +56,21 @@ test("English campaign prompt covers all AI fields despite Portuguese browser",a
     assert.equal(result.samplePayload.ctaText,"Shop now");
   } finally { globalThis.fetch=original; }
 });
+test("Checkout, middleware and Ads dashboard stay English by default",async()=>{
+  const { readFileSync } = await import("node:fs");
+  const files = [
+    "src/app/api/checkout/plans/session/route.ts",
+    "src/middleware.ts",
+    "src/app/dashboard/ads/page.jsx",
+    "src/app/dashboard/ads/Advisor.jsx",
+    "src/app/dashboard/ads/MetaAccess.jsx",
+    "src/app/dashboard/ads/SaleLinks.jsx",
+    "src/app/dashboard/ads/GoogleAds.jsx",
+    "src/components/ad-engine/ShopifyToken.tsx",
+  ];
+  const portuguese = /semanas de acesso|renovação mensal|Vendas ainda fechadas|Entre para continuar|Assinatura NOVA Ads|Entrar com Facebook|Atribuição de vendas|NOVA-campanha|Consultar resultados|Conectar loja Shopify|country=BR|defaultValue="BR"/;
+  for (const file of files) {
+    const content = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+    assert.doesNotMatch(content, portuguese, `Portuguese leftover in ${file}`);
+  }
+});

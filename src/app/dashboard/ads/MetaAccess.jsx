@@ -5,15 +5,15 @@ export default function MetaAccess({ accounts, act, busy, oauth }) {
   return (
     <section>
       <h2>Meta Ads</h2>
-      {oauth && <a href="/api/ad-engine/meta/connect">Entrar com Facebook ↗</a>}
+      {oauth && <a href="/api/ad-engine/meta/connect">Sign in with Facebook ↗</a>}
       <details open={!accounts.length}>
         <summary className="cursor-pointer">
-          Conectar com acesso próprio à API de Marketing
+          Connect with your own Marketing API token
         </summary>
         <p>
-          Para contas que você administra. Use um token de usuário ou de sistema
-          autorizado na conta e na página. A leitura exige ads_read e a
-          publicação pausada exige ads_management e permissões da página.
+          For ad accounts you manage. Use a user or system user token authorized
+          for the ad account and Facebook Page. Reporting requires ads_read and
+          paused campaign creation requires ads_management and Page permissions.
         </p>
         <form
           method="post"
@@ -24,20 +24,20 @@ export default function MetaAccess({ accounts, act, busy, oauth }) {
             const f = new FormData(form);
             const token = form.querySelector("input[type=password]").value;
             form.querySelector("input[type=password]").value = "";
-            set("Verificando na Meta…");
+            set("Verifying with Meta…");
             const result = await act("connectMeta", {
               account: f.get("account"),
               token,
             });
             set(
               result?.account
-                ? "Conta verificada. Sincronize os resultados para testar a leitura."
-                : "Confira o aviso acima.",
+                ? "Account verified. Refresh results to test reporting."
+                : "Check the notice above.",
             );
           }}
         >
           <label>
-            ID da conta de anúncios
+            Ad account ID
             <input
               required
               name="account"
@@ -46,7 +46,7 @@ export default function MetaAccess({ accounts, act, busy, oauth }) {
             />
           </label>
           <label>
-            Token de acesso Meta
+            Meta access token
             <input
               required
               minLength={12}
@@ -56,10 +56,10 @@ export default function MetaAccess({ accounts, act, busy, oauth }) {
             />
           </label>
           <p>
-            O token fica criptografado. Quando expirar, informe um novo para a
-            mesma conta.
+            The token is stored encrypted. When it expires, enter a new one for
+            the same account.
           </p>
-          <button disabled={busy}>Verificar e conectar</button>
+          <button disabled={busy}>Verify and connect</button>
         </form>
       </details>
       <output aria-live="polite">{message}</output>
@@ -71,13 +71,13 @@ export default function MetaAccess({ accounts, act, busy, oauth }) {
             onClick={() => {
               if (
                 confirm(
-                  "Apagar o acesso da NOVA? Campanhas ativas continuam rodando na Meta.",
+                  "Remove NOVA access? Active campaigns keep running on Meta.",
                 )
               )
                 act("disconnectMeta", { account: a.ad_account_id });
             }}
           >
-            Desconectar
+            Disconnect
           </button>
         </div>
       ))}

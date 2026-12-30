@@ -35,7 +35,7 @@ export default function Advisor({
         body: JSON.stringify({
           account,
           goal: f.get("goal"),
-          currency: currency || "BRL",
+          currency: currency || "USD",
           daily: Number(f.get("daily")),
           urls: ["site", "other", "second"]
             .map((k) => f.get(k).trim())
@@ -100,7 +100,7 @@ export default function Advisor({
             </select>
           </label>
           <label>
-            Daily budget in {currency || "BRL"}
+            Daily budget in {currency || "USD"}
             <input
               name="daily"
               type="number"

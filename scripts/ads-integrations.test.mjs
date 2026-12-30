@@ -554,7 +554,9 @@ test("Retire all 14 legacy combinations and restrict NOVA Ads to three paid offe
       assert.equal(new URL(submitted.return_url).origin,base);
       assert.equal(submitted.subscription_data.trial_period_days,weeks*7);
       assert.equal(submitted.line_items[0].price_data.unit_amount,cents);
+      assert.match(submitted.line_items[0].price_data.product_data.name,new RegExp(`^NOVA Ads · ${weeks} weeks paid access$`));
       assert.equal(submitted.line_items[1].price_data.unit_amount,7995);
+      assert.equal(submitted.line_items[1].price_data.product_data.name,"NOVA Ads · monthly renewal");
       assert.equal(submitted.line_items[1].price_data.recurring.interval,"month");
       const sub = {status:"trialing",metadata:submitted.metadata,latest_invoice:{id:"in_a",currency:"usd",status:"paid",amount_paid:0}};
       assert.equal(paidOffer(sub),false);

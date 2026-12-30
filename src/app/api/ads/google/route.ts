@@ -252,7 +252,7 @@ export async function POST(req: Request) {
     return Response.json(
       {
         error:
-          "Google Ads não confirmou. Confira a conta, os dados e as permissões antes de tentar de novo.",
+          "Google Ads did not confirm the request. Check the account, fields and permissions before retrying.",
       },
       { status: 422 },
     );

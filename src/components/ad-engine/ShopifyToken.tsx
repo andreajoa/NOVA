@@ -39,7 +39,7 @@ export default function ShopifyToken({
       .catch(() => {
         if (active) {
           setFailed(true);
-          notify("Não foi possível carregar as lojas. Atualize a página.");
+          notify("Could not load stores. Refresh the page.");
         }
       });
     return () => {
@@ -51,16 +51,16 @@ export default function ShopifyToken({
     if (
       action === "disconnect" &&
       !confirm(
-        "Desconectar " +
+        "Disconnect " +
           domain +
-          "? A NOVA apagará o token e manterá os produtos e vendas importados.",
+          "? NOVA will remove the token and keep imported products and sales.",
       )
     )
       return;
     setBusy(true);
     setFailed(false);
     notify(
-      action === "disconnect" ? "Desconectando…" : "Consultando a Shopify…",
+      action === "disconnect" ? "Disconnecting…" : "Contacting Shopify…",
     );
     const secret =
       action === "connect" ? token.current?.value.trim() : undefined;
@@ -74,7 +74,7 @@ export default function ShopifyToken({
       const json = await response.json();
       if (!response.ok) {
         setFailed(true);
-        notify(json.error || "Não foi possível concluir a conexão.");
+        notify(json.error || "Could not complete the connection.");
         return;
       }
       setNext(
@@ -88,24 +88,24 @@ export default function ShopifyToken({
       );
       const result =
         action === "disconnect"
-          ? "Loja desconectada."
+          ? "Store disconnected."
           : action === "orders"
-            ? "Novas vendas atribuídas à NOVA — " + json.count
-            : (action === "connect" ? "Loja conectada. " : "") +
-              "Produtos sincronizados — " +
+            ? "New sales attributed to NOVA — " + json.count
+            : (action === "connect" ? "Store connected. " : "") +
+              "Products synced — " +
               json.count;
-      notify(result + (json.more ? ". Importação parcial." : ""));
+      notify(result + (json.more ? ". Partial import." : ""));
       setShop("");
       try {
         setStores(await list());
         await onRefresh?.();
       } catch {
-        notify(result + ". Atualize a página para ver os dados.");
+        notify(result + ". Refresh the page to view updated data.");
       }
     } catch {
       setFailed(true);
       notify(
-        "Confira sua conexão e entre novamente na NOVA se a sessão tiver expirado.",
+        "Check your connection and sign in to NOVA again if your session expired.",
       );
     } finally {
       setBusy(false);
@@ -113,11 +113,11 @@ export default function ShopifyToken({
   }
   return (
     <section className="min-w-0 rounded-3xl border border-white/15 bg-[#101410] p-5 text-white md:p-6">
-      <h2 className="text-xl font-bold">Conectar loja Shopify</h2>
+      <h2 className="text-xl font-bold">Connect Shopify store</h2>
       <p className="my-2 text-sm leading-6 text-zinc-300">
-        Use o endereço original da Shopify e o token da Admin API do app
-        instalado na loja. Use o endereço da Shopify, mesmo que tenha um domínio
-        próprio.
+        Use your original Shopify store address and the Admin API token from the
+        app installed on your store. Use the Shopify address even if you have a
+        custom domain.
       </p>
       <form
         method="post"
@@ -129,24 +129,24 @@ export default function ShopifyToken({
         }}
       >
         <label className="min-w-0 text-sm">
-          URL da loja Shopify
+          Shopify store URL
           <input
             required
             type="text"
             autoCapitalize="none"
             spellCheck={false}
             className={input}
-            placeholder="minhaloja.myshopify.com"
+            placeholder="mystore.myshopify.com"
             value={shop}
             onChange={(e) => setShop(e.target.value)}
             maxLength={1024}
           />
           <span className="mt-1 block break-all text-xs text-zinc-400">
-            Também aceita admin.shopify.com/store/minhaloja
+            Also accepts admin.shopify.com/store/mystore
           </span>
         </label>
         <label className="min-w-0 text-sm">
-          Token de acesso da Admin API
+          Admin API access token
           <input
             ref={token}
             required
@@ -155,27 +155,26 @@ export default function ShopifyToken({
             spellCheck={false}
             minLength={10}
             maxLength={1024}
-            placeholder="Cole o token da loja"
+            placeholder="Paste your store token"
             className={input}
           />
         </label>
         <details className="text-sm text-zinc-300">
           <summary className="cursor-pointer text-[#d6fa56]">
-            Qual token devo usar?
+            Which token should I use?
           </summary>
           <p className="my-2">
-            Use um token de acesso da Admin API com a permissão read_products. O
-            token da Storefront API, o ID e o segredo do app não servem neste
-            campo.
+            Use an Admin API access token with read_products permission. The
+            Storefront API token, app ID and app secret will not work here.
           </p>
           <p>
-            Para importar pedidos pagos, autorize também read_orders e o acesso
-            à jornada do cliente. A NOVA usa o identificador nova_id da visita
-            para atribuir a venda à campanha.
+            To import paid orders, also grant read_orders and customer journey
+            access. NOVA uses the nova_id parameter from the visit to attribute
+            sales to the campaign.
           </p>
           <p className="mt-2">
-            Tokens gerados por credenciais de cliente expiram em 24 horas. Para
-            renovar a conexão, informe o mesmo endereço com um novo token.
+            Client-credentials tokens expire after 24 hours. To renew the
+            connection, submit the same store address with a new token.
           </p>
           <a
             className="mt-2 inline-block underline"
@@ -183,19 +182,19 @@ export default function ShopifyToken({
             target="_blank"
             rel="noreferrer"
           >
-            Instruções da Shopify ↗
+            Shopify instructions ↗
           </a>
         </details>
         <p className="text-xs text-zinc-400">
-          O token fica criptografado. A conexão permite leitura e importação
-          manual de até 500 produtos ativos ou 500 pedidos pagos por vez.
+          The token is stored encrypted. This connection supports manual imports
+          of up to 500 active products or 500 paid orders per batch.
         </p>
         <button
           type="submit"
           className="cursor-pointer rounded-xl bg-[#d6fa56] px-5 py-3 font-semibold text-black disabled:opacity-50"
           disabled={busy}
         >
-          Conectar e importar produtos
+          Connect and import products
         </button>
       </form>
       <div
@@ -213,7 +212,7 @@ export default function ShopifyToken({
           disabled={busy}
           onClick={() => void send(next.action, next.shop, next.cursor)}
         >
-          Continuar importação de {next.shop}
+          Continue importing {next.shop}
         </button>
       )}
       {stores.map((store) => (
@@ -225,9 +224,9 @@ export default function ShopifyToken({
           <div className="my-2 flex flex-wrap gap-2">
             {(
               [
-                ["sync", "Atualizar catálogo"],
-                ["orders", "Importar vendas"],
-                ["disconnect", "Desconectar"],
+                ["sync", "Refresh catalog"],
+                ["orders", "Import sales"],
+                ["disconnect", "Disconnect"],
               ] as const
             ).map(([action, text]) => (
               <button
@@ -248,7 +247,7 @@ export default function ShopifyToken({
           className="inline-block py-2 text-sm text-[#d6fa56] underline"
           href="/dashboard/ad-engine?tab=products"
         >
-          Ver produtos no estúdio →
+          View products in studio →
         </Link>
       )}
     </section>

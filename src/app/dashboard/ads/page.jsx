@@ -30,7 +30,7 @@ export default function Ads() {
     money = (n) =>
       new Intl.NumberFormat("en-US", {
         style: "currency",
-        currency: current?.currency || "BRL",
+        currency: current?.currency || "USD",
       }).format(n);
   const latest = latestActivity(id, data.plans, data.logs);
   function downloadPlan(form) {
@@ -46,7 +46,7 @@ export default function Ads() {
       "Image — " + c.image,
       "Video — " + (data.files?.find((v) => v.id === c.creative)?.title || ""),
       "Country — " + c.country,
-      "Currency — " + (current?.currency || c.currency || "BRL"),
+      "Currency — " + (current?.currency || c.currency || "USD"),
       "Daily budget — " + c.daily,
       "Daily maximum — " + c.maximum,
       "Monthly reference budget — " + c.monthly,
@@ -60,7 +60,7 @@ export default function Ads() {
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "NOVA-campanha.txt";
+    a.download = "NOVA-campaign-plan.txt";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     window.gtag?.("event", "nova_plan_download");
@@ -236,7 +236,7 @@ export default function Ads() {
         >
           <h2>1. What are you advertising?</h2>
           <a
-            href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR"
+            href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL"
             target="_blank"
             rel="noreferrer"
           >
@@ -314,7 +314,7 @@ export default function Ads() {
               <label>
                 Currency
                 <select name="currency">
-                  {["BRL", "USD", "EUR", "GBP", "AUD", "CAD"].map((c) => (
+                  {["USD", "EUR", "GBP", "CAD", "AUD", "BRL"].map((c) => (
                     <option key={c}>{c}</option>
                   ))}
                 </select>
@@ -324,7 +324,7 @@ export default function Ads() {
               Country (two-letter code)
               <input
                 name="country"
-                defaultValue="BR"
+                defaultValue="US"
                 pattern="[A-Z]{2}"
                 required
               />
