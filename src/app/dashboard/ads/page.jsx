@@ -1,4 +1,7 @@
 "use client";
+import SaleLinks from "./SaleLinks";
+import Advisor from "./Advisor";
+import MetaAccess from "./MetaAccess";
 import GoogleAds from "./GoogleAds";
 import Link from "next/link";
 import ShopifyToken from "@/components/ad-engine/ShopifyToken";
@@ -11,6 +14,7 @@ export default function Ads() {
     [busy, wait] = useState(false),
     [margin, setMargin] = useState(""),
     [mode, choose] = useState("manual"),
+    [pool, group] = useState(false),
     [goal, aim] = useState("traffic"),
     [key, reveal] = useState(""),
     [draft, prepare] = useState({}),
@@ -81,11 +85,14 @@ export default function Ads() {
       const j = await r.json();
       if (!r.ok) throw Error(j.error);
       if (j.secret) reveal(j.secret);
+      if(action==="connectMeta")pick(j.account)
+      if(action==="disconnectMeta")pick("")
       notify(
         action === "create"
           ? "Anúncio enviado pausado. Revise na Meta."
           : "Concluído. Confira o histórico.",
       );
+      return j;
     } catch (e) {
       notify(e.message);
     } finally {
@@ -146,7 +153,7 @@ export default function Ads() {
         <Link href="/dashboard/ad-engine?tab=studio">Abrir editor ↗</Link>
       </div>
       <div className={s.bar}>
-        {["Criar", "Campanhas", "Resultados", "Conexões"].map((x) => (
+        {["Criar", "Estratégia", "Campanhas", "Resultados", "Conexões"].map((x) => (
           <button key={x} onClick={() => open(x)} aria-pressed={tab === x}>
             {x}
           </button>
@@ -170,11 +177,12 @@ export default function Ads() {
               Conectar Meta para enviar campanhas ↗
             </a>
           ) : (
-            "Você pode preparar a oferta e criar vídeos no editor. A conexão Meta ainda não está disponível."
+            <button onClick={()=>open("Conexões")}>Conectar Meta com token próprio →</button>
           )}
         </p>
       )}
       <output aria-live="polite">{msg}</output>
+      {tab==="Estratégia"&&<Advisor key={id} account={id} currency={current?.currency} draft={draft} prepare={prepare} goal={goal} aim={aim} go={()=>{choose("manual");group(false);open("Criar")}}/>}
       {tab === "Criar" && (
         <form
           key={id}
@@ -197,6 +205,9 @@ export default function Ads() {
                 account: id,
                 currency: current.currency,
                 pixel: c.pixel || "",
+                renew: c.renew==="on",
+                pool:mode==="auto"&&c.pool==="on",
+                floor:c.floor?Number(c.floor):undefined,
                 mode,
                 goal,
               },
@@ -219,7 +230,7 @@ export default function Ads() {
                 value={goal}
                 onChange={(e) => {
                   aim(e.target.value);
-                  choose("manual");
+                  choose("manual"); group(false);
                 }}
               >
                 <option value="traffic">Visitas ao site</option>
@@ -234,6 +245,7 @@ export default function Ads() {
           <button type="button" disabled={busy || !draft.link} onClick={scan}>
             Buscar produto e sugerir textos
           </button>
+          {draft.link&&<Link href={"/dashboard/ad-engine?tab=products&url="+encodeURIComponent(draft.link)}>Criar vídeo com modelo, UGC ou comercial →</Link>}
           {draft.hooks?.map((h, i) => (
             <button
               type="button"
@@ -315,14 +327,14 @@ export default function Ads() {
                   type="number"
                   min="0.1"
                   step=".01"
-                  defaultValue={v}
+                  defaultValue={draft.daily ? ({daily:draft.daily,maximum:Math.max(v,draft.daily),monthly:Math.max(v,Math.round(draft.daily*3000)/100)}[n]??v):v}
                   required
                 />
               </label>
             ))}
             <label>
               Gestão
-              <select value={mode} onChange={(e) => choose(e.target.value)}>
+              <select value={mode} onChange={(e) => {choose(e.target.value);group(false)}}>
                 <option value="manual">Manual</option>
                 {goal === "sale" && (
                   <>
@@ -338,6 +350,16 @@ export default function Ads() {
             mensal orienta as regras e não garante um teto de cobrança. No modo
             manual não há intervenção.
           </p>
+          {id&&<label><input type="checkbox" name="renew"/> Criar rascunho semanal quando houver pelo menos mil impressões, frequência de 3 ou mais e CTR abaixo de 1%. Revisão antes de publicar.</label>}
+          {id&&mode!=="manual"&&<>
+          <label>Fonte de vendas para o cálculo do ROAS<select name="source">
+          <option value="meta">Meta</option><option value="shopify">Shopify</option><option value="flownexa">FlowNexa</option><option value="novamail">NovaMail</option></select></label>
+          <p>Selecione apenas uma fonte com dados atualizados. Sem vendas externas atribuídas na moeda da campanha, os ajustes de desempenho aguardam dados. Os limites continuam valendo.</p>
+          </>}
+          {id&&mode==="auto"&&<div>
+          <label><input type="checkbox" name="pool" checked={pool} onChange={e=>group(e.target.checked)}/> Redistribuir verba entre campanhas autorizadas desta conta</label>
+          {pool&&<><p>A NOVA só aumenta o orçamento de uma campanha após confirmar redução equivalente em outra com a mesma fonte de vendas. Até 10% por ajuste e intervalo de 24 horas. Se a segunda etapa falhar, a primeira redução permanece.</p><label>Mínimo diário após redistribuição<input type="number" name="floor" required min="1" step=".01" placeholder="Abaixo do orçamento diário"/></label></>}
+          </div>}
           {id && mode === "auto" && (
             <label>
               <input type="checkbox" name="authorized" required /> Autorizo
@@ -373,7 +395,7 @@ export default function Ads() {
               return (
                 <article key={x.id}>
                   <strong>
-                    {p.name} · {p.mode}
+                    {p.name} · {p.mode} · {p.source||"meta"} {p.pool?"· Redistribuição":""}
                   </strong>
                   <p>
                     {a.ad ? "Anúncio " + a.ad : "Criação incompleta"} ·{" "}
@@ -387,6 +409,7 @@ export default function Ads() {
                       Retomar criação
                     </button>
                   )}
+                  {p.renew&&<Link href="/dashboard/ad-engine?tab=drafts">Revisar versões no estúdio →</Link>}
                   {a.adB && <p>Variação B · {a.adB}</p>}
                   {a.campaign && (
                     <button
@@ -422,6 +445,7 @@ export default function Ads() {
                       Aplicar sugestão
                     </button>
                   )}
+                  <SaleLinks id={x.id} act={act} busy={busy} currency={p.currency} connected={data.channels?.some(c=>c.channel==="mail:"+x.id)}/>
                   {data.sales
                     .filter((y) => y.id === x.id)
                     .map((y) => (
@@ -515,17 +539,9 @@ export default function Ads() {
       {tab === "Conexões" && (
         <>
           <h2>Contas</h2>
-          {data.metaReady && (
-            <a href="/api/ad-engine/meta/connect">Conectar Meta ↗</a>
-          )}
+          <MetaAccess accounts={accounts} act={act} busy={busy} oauth={data.metaReady}/>
           <ShopifyToken onRefresh={refresh} />
-          {data.googleReady ? (
-            <GoogleAds
-              connected={data.channels?.some((x) => x.channel === "google")}
-            />
-          ) : (
-            <p>Google Ads aguarda configuração do servidor.</p>
-          )}
+          <GoogleAds oauth={data.googleReady} connected={!!data.googleReady&&data.channels?.some(x=>x.channel==="google")}/>
           <h2>Vendas externas</h2>
           <p>
             Envie vendas assinadas com nova_id para /api/webhooks/ads. Cada nova

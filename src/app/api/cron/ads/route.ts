@@ -1,3 +1,4 @@
+import {redistribute} from "@/lib/ads/optimize";
 import { safeEqual } from "@/lib/ad-engine/crypto";
 import { rows, setup } from "@/lib/ads/storage";
 import { manage, sync } from "@/lib/ads/manager";
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
           failed++;
         }
       }
+      await redistribute(owner,account,data);
     } catch {
       failed++;
     } finally {

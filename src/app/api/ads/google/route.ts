@@ -88,7 +88,7 @@ export async function POST(req: Request) {
   const { userId: u } = await auth();
   if (
     !u ||
-    !developer ||
+    (req.headers.has("origin") && req.headers.get("origin")!==novaOrigin(req)) ||
     !req.headers.get("content-type")?.startsWith("application/json") ||
     req.headers.get("sec-fetch-site") === "cross-site"
   )
@@ -99,15 +99,20 @@ export async function POST(req: Request) {
       .string()
       .regex(/^\d{10}$/)
       .parse(data.customer);
-    await setup();
-    const [row] = await rows(
-      "SELECT secret FROM nova_channels WHERE owner=? AND channel='google'",
-      u,
-    );
-    const result = await token({
-      grant_type: "refresh_token",
-      refresh_token: decryptToken(String(row.secret)),
-    });
+    const direct=data.direct===true;
+    const credential=z.string().trim().min(10).max(4096).regex(/^[!-~]+$/)
+    const dev=direct?credential.parse(data.developer):developer
+    let access:string
+    if(direct) access=credential.parse(data.access)
+    else {
+      if(!client_id||!client_secret||!developer)throw Error()
+      await setup()
+      const [row]=await rows("SELECT secret FROM nova_channels WHERE owner=? AND channel='google'",u)
+      const refresh_token=decryptToken(String(row?.secret||"")); if(!refresh_token)throw Error()
+      const result=await token({grant_type:"refresh_token",refresh_token})
+      access=z.string().min(1).parse(result.access_token)
+    }
+    const manager=data.manager?z.string().regex(/^\d{10}$/).parse(data.manager):null
     const path = "customers/" + customer;
     const post = async (method: string, body: object) => {
       const r = await fetch(
@@ -120,11 +125,12 @@ export async function POST(req: Request) {
         {
           method: "POST",
           headers: {
-            Authorization: "Bearer " + result.access_token,
-            "developer-token": developer,
+            Authorization: "Bearer " + access,
+            "developer-token": dev,
+            ...(manager?{"login-customer-id":manager}:{}),
             "Content-Type": "application/json",
           },
-          body: JSON.stringify(body),
+          redirect:"error",body: JSON.stringify(body),
           signal: AbortSignal.timeout(20000),
         },
       );

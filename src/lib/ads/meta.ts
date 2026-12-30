@@ -23,6 +23,10 @@ export const config = z
     creative: z.string().max(100),
     image: z.string().max(2000),
     mode: z.enum(["manual", "assist", "auto"]),
+    source:z.enum(["meta","shopify","flownexa","novamail"]).optional(),
+    pool:z.boolean().optional(),
+    floor:money.optional(),
+    renew:z.boolean().optional(),
     daily: money,
     minimum: money,
     maximum: money,
@@ -32,6 +36,7 @@ export const config = z
   })
   .refine(
     (p) =>
+      (!p.pool || (p.mode==="auto" && p.goal==="sale" && p.floor && p.floor<=p.daily)) &&
       p.daily <= p.maximum &&
       p.maximum <= p.monthly &&
       ((p.goal !== "sale" && p.goal !== "lead") || !!p.pixel) &&

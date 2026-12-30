@@ -1,3 +1,4 @@
+import {renew,outcome} from "./optimize";
 import { makeId } from "@/lib/ad-engine/crypto";
 import { normalizeAndValidatePublicUrl } from "@/lib/ad-engine/ssrf";
 import { meta, ProviderError, type State, type Config } from "./meta";
@@ -14,6 +15,7 @@ export async function sync(owner: string, account: string) {
     account,
     JSON.stringify({ data, currency }),
   );
+  await renew(owner,account,data);
   return data;
 }
 export async function manage(
@@ -46,14 +48,14 @@ export async function manage(
   };
   try {
     if (command === "stop") {
-      p.mode = "manual";
+      p.mode = "manual"; p.pool=false; p.renew=false;
       await save();
       return await log(owner, id, "Modo manual");
     }
     const api = await meta(owner, p.account);
     if (command === "pause" && state.campaign) {
       await api.call(state.campaign, { status: "PAUSED" }, true);
-      p.mode = "manual";
+      p.mode = "manual"; p.pool=false; p.renew=false;
       await save();
       return await log(owner, id, "Pausa solicitada na Meta");
     }
@@ -240,14 +242,10 @@ export async function manage(
     const monthSpend = Number(month.data[0]?.spend ?? 0);
     const daily = Number(set.daily_budget) / 100;
     const before = state.last;
-    const rec = decision(
-      p,
-      metrics.filter(
-        (m) => (m.id === state.ad || m.id === state.adB) && m.set === state.set,
-      ),
-      monthSpend,
-      daily,
-    );
+    const items=await outcome(owner,id,p,state,metrics)
+    const rec=decision(p.pool?{...p,daily:p.floor??p.daily}:p,items,monthSpend,daily)
+    if(p.source&&p.source!=="meta"&&!items.length&&rec.action==="hold")rec.reason="Aguardando vendas atribuídas em "+p.currency+" • "+p.source
+    if(p.pool && (rec.action==="scale"||rec.action==="reduce"))rec.reason="Aguardando redistribuição na conta"
     state.last = rec.reason + " · " + rec.action + " " + rec.amount;
     await save();
     if (
@@ -258,6 +256,7 @@ export async function manage(
         expected !== state.last)
     )
       throw new Notice("A recomendação mudou. Revise os dados.");
+    if (p.pool && rec.action!=="pause")return;
     if (rec.action === "hold" || (command !== "apply" && p.mode !== "auto"))
       return;
     if (rec.action !== "pause") {

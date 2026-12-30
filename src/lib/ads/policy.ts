@@ -93,11 +93,11 @@ export function decision(p: Plan, m: Metric[], month: number, daily: number) {
   if (ratio < p.target && daily > p.daily)
     return {
       action: "reduce",
-      amount: Math.max(p.daily, Math.floor(daily * 90) / 100),
+      amount: Math.max(p.daily, Math.ceil(Math.round(daily * 100) * 90 / 100) / 100),
       reason: "ROAS abaixo da meta",
     };
   const amount = Math.min(
-    Math.floor(daily * 110) / 100,
+    Math.floor(Math.round(daily * 100) * 110 / 100) / 100,
     p.maximum,
     Math.floor((p.monthly - month) * 100) / 100,
   );

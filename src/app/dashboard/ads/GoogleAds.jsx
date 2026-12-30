@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
-export default function GoogleAds({ connected }) {
-  const [msg, status] = useState(""),
+export default function GoogleAds({ connected,oauth }) {
+  const [direct,toggle]=useState(!connected),[msg, status] = useState(""),
     [results, show] = useState([]),
     [busy, wait] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget),
-      action = e.nativeEvent.submitter.value;
+    const form=e.currentTarget; const f = new FormData(form),
+      action = e.nativeEvent.submitter?.value||"report";
     wait(true);
     try {
       const r = await fetch("/api/ads/google", {
@@ -15,29 +15,36 @@ export default function GoogleAds({ connected }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...Object.fromEntries(f),
-          action,
+          action,direct,
           headlines: f.getAll("h"),
           descriptions: f.getAll("d"),
           budget: Number(f.get("budget")),
         }),
       });
       const j = await r.json();
-      status(j.error || j.created || "Últimos 7 dias");
+      status(j.error || j.created || (r.ok?"Últimos 7 dias":"Acesso indisponível"));
       show(j.rows || []);
     } catch {
       status("Consulte o Google Ads antes de repetir.");
     } finally {
-      wait(false);
+      form.querySelectorAll('input[type="password"]').forEach(el=>{el.value=""}); wait(false);
     }
   }
   return (
     <>
       <h2>Google Ads</h2>
-      <a href="/api/ads/google">
+      {oauth&&<a href="/api/ads/google">
         {connected ? "Reconectar" : "Conectar"} Google Ads ↗
-      </a>
-      {connected && (
-        <form onSubmit={submit}>
+      </a>}
+      {connected&&<button type="button" onClick={()=>toggle(!direct)}>{direct?"Usar conta conectada":"Usar acesso temporário"}</button>}
+      {(connected||direct) && (
+        <form method="post" autoComplete="off" onSubmit={submit}>
+          {direct&&<>
+          <p>Consulta ou criação pausada com suas próprias credenciais de API. Os tokens são usados somente nesta operação.</p>
+          <label>Token de acesso OAuth do Google Ads<input type="password" autoComplete="new-password" name="access" required /></label>
+          <label>Developer token do Google Ads<input type="password" autoComplete="new-password" name="developer" required /></label>
+          </>}
+          <label>ID da conta administradora, se aplicável<input name="manager" pattern="[0-9]{10}" /></label>
           <label>
             Conta Google Ads
             <input name="customer" required pattern="[0-9]{10}" />

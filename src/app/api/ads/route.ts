@@ -1,3 +1,5 @@
+import { connectMeta, disconnectMeta } from "@/lib/ads/connect";
+import { novaOrigin } from "@/lib/ads/origin";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { rows, setup, Notice } from "@/lib/ads/storage";
@@ -78,12 +80,34 @@ export async function POST(req: Request) {
   if (!u) return new Response(null, { status: 401 });
   if (
     !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
+    req.headers.get("sec-fetch-site") === "cross-site" || (req.headers.has("origin") && req.headers.get("origin") !== novaOrigin(req))
   )
     return new Response(null, { status: 403 });
   try {
     const b = await req.json();
     await setup();
+    if (b.action === "connectMeta") return Response.json({account:await connectMeta(u,b.account,b.token)})
+    if (b.action === "disconnectMeta"){await disconnectMeta(u,b.account);return Response.json({ok:true})}
+    if(["mailLink","unlinkMail","recordSale"].includes(b.action)){
+      const id=z.uuid().parse(b.id)
+      const [plan]=await rows("SELECT config FROM nova_ads WHERE id=? AND owner=?",id,u)
+      if(!plan)throw new Notice("Campanha não localizada.")
+      if(b.action==="recordSale"){
+        const event=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).parse(b.event)
+        const amount=z.number().positive().max(1e8).multipleOf(0.01).parse(b.amount)
+        const inserted=await rows("INSERT OR IGNORE INTO nova_sales(source,event,id,amount,currency) VALUES('flownexa',?,?,?,?) RETURNING event",event,id,amount,JSON.parse(String(plan.config)).currency)
+        if(!inserted.length)throw new Notice("Este pedido já foi registrado.")
+      }else if(b.action==="unlinkMail"){
+        await rows("DELETE FROM nova_channels WHERE owner=? AND channel=?",u,"mail:"+id)
+      }else{
+        const broadcast=z.string().trim().regex(/^[A-Za-z0-9_-]{1,128}$/).parse(b.broadcast)
+        const key=z.string().trim().regex(/^whsec_[A-Za-z0-9+/=_-]{16,256}$/).parse(b.key)
+        const enc=encryptToken(JSON.stringify({broadcast,key}))
+        if(!enc)throw new Notice("Configuração de chaves indisponível")
+        await rows("INSERT OR REPLACE INTO nova_channels VALUES(?,?,?)",u,"mail:"+id,enc)
+      }
+      return Response.json({ok:true})
+    }
     if (b.action === "key") {
       const channel = z.enum(["flownexa", "novamail"]).parse(b.channel);
       const secret = makeId("key") + makeId("ads");

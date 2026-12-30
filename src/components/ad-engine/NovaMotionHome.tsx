@@ -26,7 +26,7 @@ export default function NovaMotionHome({
   const [url, input] = useState(""),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
-  const [result, show] = useState<{ domain: string; hooks: GeneratedHook[] }>(),
+  const [result, show] = useState<{ domain: string; images?: string[]; hooks: GeneratedHook[] }>(),
     [preview, edit] = useState<MotionAdPayload>();
   const [ratio, size] = useState<AspectRatio>("4:5");
   const track = (name: string) => {
@@ -308,13 +308,13 @@ export default function NovaMotionHome({
                 try {
                   sessionStorage.setItem(
                     "nova-preview",
-                    JSON.stringify(preview),
+                    JSON.stringify({...preview, images:result.images}),
                   );
                 } catch {}
               }}
               href="/dashboard/ad-engine?tab=studio&preview=1"
             >
-              {t("Continuar no editor", "Continue editing")} <ArrowRight />
+              {t("Editar vídeo · Modelo, UGC ou Comercial", "Edit video · Model, UGC or Commercial")} <ArrowRight />
             </Link>
           </div>
           <HyperFramesAdStage

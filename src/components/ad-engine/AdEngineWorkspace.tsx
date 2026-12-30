@@ -1,5 +1,6 @@
 "use client";
 
+import FashionStudio from "./FashionStudio";
 import Link from "next/link";
 import ShopifyToken from "@/components/ad-engine/ShopifyToken";
 import { useSearchParams } from "next/navigation";
@@ -173,6 +174,8 @@ export default function AdEngineWorkspace() {
   const [csvText, setCsvText] = useState("");
   const [busyCsv, setBusyCsv] = useState(false);
 
+  const [format,chooseFormat]=useState<"motion"|"look"|"ugc"|"commercial">("motion");
+  const [gallery,setGallery]=useState<Record<string,string[]>>({});
   // Motion Studio state
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [creativeTitle, setCreativeTitle] = useState("NovaMail · Kinetic Hook (9:16)");
@@ -186,6 +189,8 @@ export default function AdEngineWorkspace() {
         const parsed = motionPayloadSchema.safeParse(JSON.parse(raw));
         if (!parsed.success) return;
         const item = parsed.data as MotionAdPayload;
+        const refs=JSON.parse(raw).images;
+        if(Array.isArray(refs))setGallery({[item.imageUrl]:refs.filter(x=>typeof x==="string")});
         setPayload(item);
         setCreativeTitle(item.productTitle.slice(0, 110));
         window.dispatchEvent(new CustomEvent("nova:preview", { detail: "nova_editor_open" }));
@@ -258,7 +263,7 @@ export default function AdEngineWorkspace() {
       let json: {
         error?: string;
         product?: AdProductRow;
-        scan?: { hooks: GeneratedHook[]; hookProvider: string; samplePayload: MotionAdPayload };
+        scan?: { images?:string[]; hooks: GeneratedHook[]; hookProvider: string; samplePayload: MotionAdPayload };
       } = {};
       try {
         json = JSON.parse(rawText);
@@ -272,6 +277,10 @@ export default function AdEngineWorkspace() {
       setScanUrl("");
       if (json.product && json.scan) {
         setSelectedProductId(json.product.id);
+        const pictures=json.scan.images??[];
+        const key=json.scan.samplePayload.imageUrl;
+        setGallery(prev=>({...prev,[key]:pictures}));
+        setTab("studio");
         setPayload(json.scan.samplePayload);
         setCreativeTitle(`${json.product.brand_name} · ${json.product.title.slice(0, 32)}`);
         setHooks(json.scan.hooks);
@@ -1238,7 +1247,14 @@ export default function AdEngineWorkspace() {
         )}
 
         {/* ======================== TAB 4: MOTION STUDIO ======================== */}
-        {tab === "studio" && (
+        {tab==="studio"&&<div className="mt-6 space-y-5">
+          <nav aria-label="Formato do vídeo" className="flex flex-wrap gap-2">
+            {([["motion","Motion graphics"],["look","Modelo vestindo"],["ugc","UGC"],["commercial","Comercial"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={format===id} onClick={()=>chooseFormat(id)} className="rounded-full border border-white/20 px-4 py-2 text-sm aria-pressed:bg-[#D7FF00] aria-pressed:text-black">{label}</button>)}
+            <button type="button" className="px-3 text-sm underline" onClick={()=>setTab("products")}>Importar link de produto</button>
+          </nav>
+          {format!=="motion"&&<FashionStudio key={payload.imageUrl+payload.productTitle} product={payload} images={gallery[payload.imageUrl]??[]} mode={format} refresh={refreshOverview}/>}
+        </div>}
+        {tab === "studio" && format==="motion" && (
           <div className="mt-6 grid items-start gap-7 lg:grid-cols-[1.08fr_0.92fr]">
             <div className="space-y-5 rounded-3xl border border-white/10 bg-[#0A0B0A] p-6">
               {/* Source preset strip */}
