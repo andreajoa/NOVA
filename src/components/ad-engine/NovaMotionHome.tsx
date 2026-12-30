@@ -14,7 +14,7 @@ import type {
   GeneratedHook,
   AspectRatio,
 } from "@/lib/ad-engine/types";
-import HyperFramesAdStage from "./HyperFramesAdStage";
+import {actions,kindFor,creditsPerSecond} from "@/lib/ad-engine/product-scene";
 import s from "./home.module.css";
 export default function NovaMotionHome({
   portuguese,
@@ -125,8 +125,8 @@ export default function NovaMotionHome({
     [
       t("Escolha a mensagem", "Pick a message"),
       t(
-        "Compare sugestões de texto, edite a chamada e veja o anúncio em diferentes formatos.",
-        "Compare copy ideas, edit the headline and preview your ad in different formats.",
+        "Compare sugestões de texto, confira as fotos e escolha como mostrar o produto em uso.",
+        "Compare copy ideas, check the photos and choose how to show your product in use.",
       ),
     ],
     [
@@ -273,7 +273,7 @@ export default function NovaMotionHome({
         <section id="preview" className={s.preview}>
           <div>
             <small>{result.domain}</small>
-            <h2>{t("Seu anúncio", "Your ad")}</h2>
+            <h2>{t("Plano de cena", "Scene plan")}</h2>
             {result.hooks.map((h, i) => (
               <button
                 key={i}
@@ -314,14 +314,16 @@ export default function NovaMotionHome({
               }}
               href="/dashboard/ad-engine?tab=studio&preview=1"
             >
-              {t("Editar vídeo · Modelo, UGC ou Comercial", "Edit video · Model, UGC or Commercial")} <ArrowRight />
+              {t("Criar cena no estúdio", "Create scene in studio")} <ArrowRight />
             </Link>
           </div>
-          <HyperFramesAdStage
-            payload={preview}
-            compact
-            onRatioChange={(r) => edit({ ...preview, ratio: r })}
-          />
+          <div className="space-y-4">
+            <small>{t("REFERÊNCIA DO PRODUTO","PRODUCT REFERENCE")}</small>
+            {preview.imageUrl && <img src={preview.imageUrl} alt={preview.productTitle} referrerPolicy="no-referrer" className="max-h-80 w-full rounded-2xl object-contain"/>}
+            <h3>{preview.productTitle}</h3>
+            <p>{pt?actions[kindFor(preview.productTitle)]:({can:"Pick up the can → open the tab → pour over ice → show the label.",fashion:"Seam detail → full outfit in motion → fabric detail → wide shot.",product:"Show the product → demonstrate how it works → reveal the result."})[kindFor(preview.productTitle)]}</p>
+            <p>{t("O plano é grátis. O vídeo com IA é gerado no estúdio após sua confirmação. Vertical 9:16, 10 s a partir de ","The plan is free. Generate AI footage in the studio after confirmation. Vertical 9:16, 10 s from ")}{10*creditsPerSecond}{t(" créditos."," credits.")}</p>
+          </div>
         </section>
       )}
       <section id="steps" className={s.steps}>

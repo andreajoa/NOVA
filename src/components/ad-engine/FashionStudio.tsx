@@ -1,5 +1,12 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import {
+  kindFor,
+  scenes,
+  actions,
+  creditsPerSecond,
+  type Kind,
+} from "@/lib/ad-engine/product-scene";
 import type { MotionAdPayload } from "@/lib/ad-engine/types";
 
 const directions = {
@@ -28,10 +35,13 @@ export default function FashionStudio({
     .slice(0, 6);
   const [photos, select] = useState(options.slice(0, 1));
   const [rights, confirm] = useState(false);
-  const [seconds, duration] = useState(15);
-  const [scene, place] = useState(
-    "Rua arborizada ao fim da tarde, a caminho de um café",
+  const [seconds, duration] = useState(10);
+  const [category, setCategory] = useState<Kind>(() =>
+    kindFor(product.productTitle),
   );
+  const kind = mode === "look" ? "fashion" : category;
+  const [locations, setLocations] = useState(scenes);
+  const scene = locations[kind];
   const [actor, cast] = useState("person");
   const [narration, write] = useState("");
   const [job, update] = useState<Job>({ state: "checking" });
@@ -81,6 +91,7 @@ export default function FashionStudio({
         body: JSON.stringify({
           id,
           mode,
+          kind,
           product: { ...product, ratio: "9:16" },
           actor,
           scene,
@@ -109,9 +120,35 @@ export default function FashionStudio({
     <section className="grid gap-6 text-sm md:grid-cols-2">
       <div className="space-y-4 rounded-3xl border border-white/10 bg-[#0A0B0A] p-5">
         <h2 className="text-xl font-semibold">{product.productTitle}</h2>
-        <p>{directions[mode]}</p>
+        {mode !== "look" && (
+          <label className="block">
+            O que será demonstrado?
+            <select
+              className={field}
+              value={kind}
+              onChange={(e) => setCategory(e.target.value as Kind)}
+            >
+              <option value="product">Produto em uso</option>
+              <option value="can">Bebida em lata</option>
+              <option value="fashion">Roupa no corpo</option>
+            </select>
+          </label>
+        )}
         <p>
-          Escolha até cinco fotos da mesma peça e cor. A primeira define o look.
+          {kind === "fashion"
+            ? directions[mode]
+            : mode === "ugc"
+              ? "Demonstração espontânea gravada com celular."
+              : "Comercial com pessoa usando o produto em cena."}
+        </p>
+        <p className="text-[#D7FF00]">
+          {mode === "look"
+            ? "Corpo inteiro → caminhada → giro natural"
+            : actions[kind]}
+        </p>
+        <p>
+          Escolha até cinco fotos do mesmo produto e cor. A primeira é a
+          referência principal.
         </p>
         <div className="grid grid-cols-3 gap-2">
           {options.map((url, i) => {
@@ -136,7 +173,7 @@ export default function FashionStudio({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={url}
-                  alt={"Peça " + (i + 1)}
+                  alt={"Referência " + (i + 1)}
                   referrerPolicy="no-referrer"
                   className="aspect-square w-full bg-white object-contain"
                 />
@@ -170,7 +207,9 @@ export default function FashionStudio({
             className={field}
             maxLength={180}
             value={scene}
-            onChange={(e) => place(e.target.value)}
+            onChange={(e) =>
+              setLocations({ ...locations, [kind]: e.target.value })
+            }
           />
         </label>
         <label className="block">
@@ -212,11 +251,11 @@ export default function FashionStudio({
           onClick={generate}
           className="w-full rounded-xl bg-[#D7FF00] p-3 font-bold text-black disabled:opacity-40"
         >
-          Gerar vídeo · {seconds * 24} créditos
+          Gerar vídeo · {seconds * creditsPerSecond} créditos
         </button>
       </div>
       <aside className="space-y-4" aria-live="polite">
-        <h3 className="font-semibold">Última geração de moda da conta</h3>
+        <h3 className="font-semibold">Último vídeo com IA da conta</h3>
         {busy && (
           <p>
             {job.state === "checking"
@@ -247,7 +286,7 @@ export default function FashionStudio({
           </>
         )}
         <p className="text-white/65">
-          Confira cor, estampa, caimento e narração antes de usar o vídeo. O
+          Confira aparência, movimento e narração antes de usar o vídeo. O
           resultado vai para os rascunhos sem publicar anúncios.
         </p>
       </aside>

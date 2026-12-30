@@ -192,6 +192,7 @@ export default function AdEngineWorkspace() {
         const refs=JSON.parse(raw).images;
         if(Array.isArray(refs))setGallery({[item.imageUrl]:refs.filter(x=>typeof x==="string")});
         setPayload(item);
+        chooseFormat("commercial");
         setCreativeTitle(item.productTitle.slice(0, 110));
         window.dispatchEvent(new CustomEvent("nova:preview", { detail: "nova_editor_open" }));
         window.gtag?.("event", "nova_editor_open");
@@ -282,6 +283,7 @@ export default function AdEngineWorkspace() {
         setGallery(prev=>({...prev,[key]:pictures}));
         setTab("studio");
         setPayload(json.scan.samplePayload);
+        chooseFormat("commercial");
         setCreativeTitle(`${json.product.brand_name} · ${json.product.title.slice(0, 32)}`);
         setHooks(json.scan.hooks);
         setHookProvider(json.scan.hookProvider);
@@ -392,6 +394,7 @@ export default function AdEngineWorkspace() {
       proofMetricValue: `${p.readiness_score}/100`,
       imageUrl: p.image_url || "",
     }));
+    chooseFormat(p.image_url?"commercial":"motion");
     setCreativeTitle(`${p.brand_name || p.domain} · ${p.title.slice(0, 32)}`);
     setTab("studio");
     notify("info", `Loaded "${p.title}" into Motion Studio.`);
@@ -1249,7 +1252,7 @@ export default function AdEngineWorkspace() {
         {/* ======================== TAB 4: MOTION STUDIO ======================== */}
         {tab==="studio"&&<div className="mt-6 space-y-5">
           <nav aria-label="Formato do vídeo" className="flex flex-wrap gap-2">
-            {([["motion","Motion graphics"],["look","Modelo vestindo"],["ugc","UGC"],["commercial","Comercial"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={format===id} onClick={()=>chooseFormat(id)} className="rounded-full border border-white/20 px-4 py-2 text-sm aria-pressed:bg-[#D7FF00] aria-pressed:text-black">{label}</button>)}
+            {([["commercial","Comercial"],["ugc","UGC"],["look","Modelo vestindo"],["motion","Motion graphics"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={format===id} onClick={()=>chooseFormat(id)} className="rounded-full border border-white/20 px-4 py-2 text-sm aria-pressed:bg-[#D7FF00] aria-pressed:text-black">{label}</button>)}
             <button type="button" className="px-3 text-sm underline" onClick={()=>setTab("products")}>Importar link de produto</button>
           </nav>
           {format!=="motion"&&<FashionStudio key={payload.imageUrl+payload.productTitle} product={payload} images={gallery[payload.imageUrl]??[]} mode={format} refresh={refreshOverview}/>}
@@ -1559,7 +1562,7 @@ export default function AdEngineWorkspace() {
                   ) : (
                     <Film className="h-4 w-4" />
                   )}
-                  Queue Cloud 1080p MP4
+                  Exportar animação de foto · 1080p
                 </button>
               </div>
             </div>
@@ -1636,7 +1639,7 @@ export default function AdEngineWorkspace() {
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
                       <span className="rounded bg-white/8 px-2 py-0.5 uppercase text-[#F5F5F0]/75">
-                        {c.template_id} · {c.ratio}
+                        {c.r2_mp4_url?.includes("/fashion/")?"Vídeo IA":c.template_id} · {c.ratio}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <span className="rounded-full bg-[#10B981]/15 px-2 py-0.5 font-bold text-[#10B981]">
@@ -1658,12 +1661,12 @@ export default function AdEngineWorkspace() {
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/8 pt-3.5">
-                    <a
+                    {!c.r2_mp4_url?.includes("/fashion/")&&<a
                       href={`/api/ad-engine/creatives?id=${encodeURIComponent(c.id)}&format=html`}
                       className="inline-flex items-center gap-1 rounded-xl border border-white/15 px-3 py-2 font-mono text-[10px] font-bold uppercase text-[#F5F5F0] no-underline hover:border-[#D7FF00] hover:text-[#D7FF00]"
                     >
                       <Download className="h-3 w-3" /> HTML
-                    </a>
+                    </a>}
                     {c.r2_mp4_url ? (
                       <a
                         href={c.r2_mp4_url}
@@ -1706,6 +1709,7 @@ export default function AdEngineWorkspace() {
                       onClick={() => {
                         try {
                           const parsed = JSON.parse(c.payload_json) as MotionAdPayload;
+                          chooseFormat(c.r2_mp4_url?.includes("/fashion/")?"commercial":"motion");
                           setPayload(parsed);
                           setCreativeTitle(c.title);
                           setTab("studio");

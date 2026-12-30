@@ -1,3 +1,4 @@
+import { creditsPerSecond } from "./product-scene";
 import { auth } from "@clerk/nextjs/server";
 import { ensureUserGenerationAccount } from "@/lib/db";
 import { setup, rows } from "@/lib/ads/storage";
@@ -93,7 +94,7 @@ export async function submitFashion(req: Request) {
     return error("Use fotos públicas da peça.");
   }
   const wallet = await ensureUserGenerationAccount(owner);
-  const cost = r.seconds * 24;
+  const cost = r.seconds * creditsPerSecond;
   if (wallet.credits < cost)
     return error(
       "Saldo insuficiente. São necessários " + cost + " créditos.",
