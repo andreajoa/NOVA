@@ -644,3 +644,23 @@ test("Shopify direct Admin token works without platform keys and stays private",
   );
   assert.deepEqual(unexpected, []);
 });
+
+test("Meta Business Login uses only the server configuration for permissions", async (t) => {
+  const saved = process.env.META_LOGIN_CONFIG_ID;
+  t.after(() => {
+    if (saved === undefined) delete process.env.META_LOGIN_CONFIG_ID;
+    else process.env.META_LOGIN_CONFIG_ID = saved;
+  });
+  const connect = async () => {
+    const req = new Request(base + "/api/ad-engine/meta/connect?config_id=123");
+    const res = await load("ad-engine/meta/connect").GET(req);
+    return new URL(res.headers.get("location"));
+  };
+  process.env.META_LOGIN_CONFIG_ID = "456";
+  const oauth = await connect();
+  assert.equal(oauth.searchParams.get("config_id"), "456");
+  assert.equal(oauth.searchParams.has("scope"), false);
+  assert.equal(oauth.searchParams.get("redirect_uri"), base + "/api/ad-engine/meta/callback");
+  process.env.META_LOGIN_CONFIG_ID = "invalid";
+  assert.equal((await connect()).searchParams.get("meta"), "not_configured");
+});

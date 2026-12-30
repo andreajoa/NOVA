@@ -31,7 +31,16 @@ export async function GET(req: Request) {
   const oauthUrl = new URL("https://www.facebook.com/v25.0/dialog/oauth");
   oauthUrl.searchParams.set("client_id", appId);
   oauthUrl.searchParams.set("redirect_uri", redirectUri);
-  oauthUrl.searchParams.set("scope", "ads_read,ads_management,pages_show_list,pages_read_engagement,pages_manage_ads");
+  // Business Login defines the permissions in the Meta app configuration.
+  const configId = process.env.META_LOGIN_CONFIG_ID?.trim();
+  if (configId) {
+    if (!/^\d+$/.test(configId)) {
+      return NextResponse.redirect(`${origin}/dashboard/ad-engine?tab=integrations&meta=not_configured`);
+    }
+    oauthUrl.searchParams.set("config_id", configId);
+  } else {
+    oauthUrl.searchParams.set("scope", "ads_read,ads_management,pages_show_list,pages_read_engagement,pages_manage_ads");
+  }
   oauthUrl.searchParams.set("response_type", "code");
   oauthUrl.searchParams.set("state", state);
 
