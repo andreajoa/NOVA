@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ShopifyToken from "@/components/ad-engine/ShopifyToken";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -928,6 +929,7 @@ export default function AdEngineWorkspace() {
         {/* ======================== TAB 2: PRODUCTS & SHOPIFY ======================== */}
         {tab === "products" && (
           <div className="mt-6 space-y-6">
+            <ShopifyToken onRefresh={refreshOverview} />
             <div className="grid gap-6 lg:grid-cols-2">
               <form
                 onSubmit={handleScanProduct}
@@ -1723,6 +1725,7 @@ export default function AdEngineWorkspace() {
         {/* ======================== TAB 6: INTEGRATIONS ======================== */}
         {tab === "integrations" && (
           <div className="mt-6 grid gap-5 md:grid-cols-2">
+            <div className="md:col-span-2 min-w-0"><ShopifyToken onRefresh={refreshOverview} /></div>
             {[
               {
                 name: "Cloudflare D1 Database",
@@ -1746,9 +1749,9 @@ export default function AdEngineWorkspace() {
                 hint: "Automatic cloud 1080p H.264 queue worker active (uploads directly to Cloudflare R2).",
               },
               {
-                name: "Shopify OAuth & GDPR Webhooks",
+                name: "Shopify OAuth (opcional)",
                 ready: Boolean(data?.integrations.shopify),
-                detail: "Admin GraphQL product sync + mandatory HMAC-verified GDPR routes.",
+                detail: "A conexão com token acima funciona independentemente do OAuth da NOVA.",
                 hint: "Webhook URL: /api/ad-engine/shopify/webhooks",
               },
               {

@@ -61,6 +61,64 @@ globalThis.fetch = async (url, init) => {
         scope: "read_products,read_orders",
       });
     const body = JSON.parse(init.body);
+    if (
+      body.query.includes("NovaCatalog") ||
+      body.query.includes("NovaOrders")
+    ) {
+      assert.equal(init.redirect, "error");
+      const token = init.headers["X-Shopify-Access-Token"];
+      if (token === "invalid-fixture-token")
+        return Response.json({}, { status: 401 });
+      if (token === "denied-fixture-token")
+        return Response.json({
+          errors: [{ extensions: { code: "ACCESS_DENIED" } }],
+        });
+      assert.equal(token, "demo-fixture-token");
+      const info = { hasNextPage: false, endCursor: null };
+      if (body.query.includes("NovaOrders"))
+        return Response.json({
+          data: {
+            orders: {
+              nodes: [
+                {
+                  id: "gid://shopify/Order/99",
+                  test: false,
+                  processedAt: "2026-12-27T00:00:00Z",
+                  displayFinancialStatus: "PAID",
+                  totalPriceSet: {
+                    shopMoney: { amount: "99", currencyCode: "BRL" },
+                  },
+                  customerJourneySummary: {
+                    firstVisit: {
+                      landingPage: "https://example.org/?nova_id=" + campaign,
+                    },
+                  },
+                },
+              ],
+              pageInfo: info,
+            },
+          },
+        });
+      return Response.json({
+        data: {
+          shop: { myshopifyDomain: shop },
+          products: {
+            nodes: [
+              {
+                id: "gid://shopify/Product/77",
+                handle: "shirt",
+                title: "Camisa",
+                onlineStoreUrl: "https://example.org/products/shirt",
+                priceRangeV2: {
+                  minVariantPrice: { amount: "49.90", currencyCode: "BRL" },
+                },
+              },
+            ],
+            pageInfo: info,
+          },
+        },
+      });
+    }
     if (body.query.includes("webhookSubscriptionCreate"))
       return Response.json({
         data: {
@@ -503,4 +561,86 @@ test("All 14 checkout combinations match the displayed USD totals and return hos
   }
   assert.equal(ids.size, 14);
   assert.equal(planTotalUsd("invalid", "monthly"), undefined);
+});
+
+test("Shopify direct Admin token works without platform keys and stays private", async () => {
+  const route = load("ad-engine/shopify/token");
+  delete process.env.SHOPIFY_CLIENT_ID;
+  delete process.env.SHOPIFY_CLIENT_SECRET;
+  const token = "demo-fixture-token";
+  const post = async (action, store = shop, key = undefined) => {
+    const r = await route.POST(
+      new Request(base + "/api/ad-engine/shopify/token", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: base },
+        body: JSON.stringify({ action, shop: store, token: key }),
+      }),
+    );
+    const json = await r.json();
+    assert(!JSON.stringify(json).includes(token));
+    return [r.status, json];
+  };
+  for (const url of [
+    "https://example.org",
+    "https://fixture.myshopify.com.bad.net",
+    "https://admin.shopify.com/no-store",
+    "http://fixture.myshopify.com",
+    "https://user@fixture.myshopify.com",
+  ]) {
+    assert.equal((await post("connect", url, token))[0], 400);
+  }
+  assert.equal((await post("connect", shop, "invalid-fixture-token"))[0], 401);
+  assert.equal((await post("connect", shop, "denied-fixture-token"))[0], 403);
+  assert.equal(
+    (
+      await post(
+        "connect",
+        "https://admin.shopify.com/store/fixture/products",
+        token,
+      )
+    )[1].count,
+    1,
+  );
+  const saved = db
+    .prepare("SELECT * FROM ad_stores WHERE provider='shopify_token'")
+    .get();
+  assert.match(saved.access_token_enc, /^v1:/);
+  assert.equal(saved.shop_domain, shop);
+  assert.equal(
+    (
+      await post(
+        "connect",
+        "https://fixture.myshopify.com/admin",
+        "invalid-fixture-token",
+      )
+    )[0],
+    401,
+  );
+  assert.equal((await post("sync"))[1].count, 1);
+  assert.equal(
+    db
+      .prepare("SELECT COUNT(*) n FROM ad_products WHERE store_id=?")
+      .get(saved.id).n,
+    1,
+  );
+  assert.equal((await post("orders"))[1].count, 1);
+  assert.equal((await post("orders"))[1].count, 0);
+  owner = "b";
+  try {
+    for (const cmd of ["disconnect", "sync", "orders"])
+      assert.equal((await post(cmd))[0], 404);
+  } finally {
+    owner = "a";
+  }
+  assert.equal((await post("disconnect"))[0], 200);
+  assert.equal((await post("sync"))[0], 404);
+  assert.equal(
+    db
+      .prepare(
+        "SELECT COUNT(*) n FROM ad_stores WHERE provider='shopify_token'",
+      )
+      .get().n,
+    0,
+  );
+  assert.deepEqual(unexpected, []);
 });

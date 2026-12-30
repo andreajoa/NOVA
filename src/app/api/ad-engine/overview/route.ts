@@ -69,7 +69,7 @@ export async function GET() {
       queryD1(
         `SELECT id, user_id, store_id, domain, source_url, title, brand_name, description,
                 price_label, image_url, platform, readiness_score, created_at
-         FROM ad_products WHERE user_id = ? ORDER BY created_at DESC LIMIT 100`,
+         FROM ad_products WHERE user_id = ? ORDER BY created_at DESC LIMIT 500`,
         [userId],
       ),
       queryD1(

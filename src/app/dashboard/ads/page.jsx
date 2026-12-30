@@ -1,6 +1,7 @@
 "use client";
 import GoogleAds from "./GoogleAds";
 import Link from "next/link";
+import ShopifyToken from "@/components/ad-engine/ShopifyToken";
 import { useEffect, useState } from "react";
 import s from "./panel.module.css";
 export default function Ads() {
@@ -517,11 +518,7 @@ export default function Ads() {
           {data.metaReady && (
             <a href="/api/ad-engine/meta/connect">Conectar Meta ↗</a>
           )}
-          <p>
-            <Link href="/dashboard/ad-engine?tab=integrations">
-              Shopify e catálogo ↗
-            </Link>
-          </p>
+          <ShopifyToken onRefresh={refresh} />
           {data.googleReady ? (
             <GoogleAds
               connected={data.channels?.some((x) => x.channel === "google")}
