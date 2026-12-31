@@ -80,8 +80,8 @@ export default function ApiKeysPage() {
   }
 
   useEffect(() => {
-    loadKeys();
-    loadApiWallet();
+    const id = setTimeout(() => { void loadKeys(); void loadApiWallet(); }, 0);
+    return () => clearTimeout(id);
   }, []);
 
   async function createKey(e) {
@@ -169,12 +169,10 @@ setBusy(true);
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-          <a
-            href="/api/api-keys/claude-direct"
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#D7FF00]/40 px-5 text-xs font-black uppercase tracking-[.14em] text-[#D7FF00] no-underline transition hover:bg-[#D7FF00]/10"
+          <form method="get" action="/api/api-keys/claude-direct"><button type="submit" className="inline-flex h-11 items-center justify-center rounded-xl border border-[#D7FF00]/40 px-5 text-xs font-black uppercase tracking-[.14em] text-[#D7FF00] no-underline transition hover:bg-[#D7FF00]/10"
           >
             Claude API Key
-          </a>
+          </button></form>
 
           <button
             onClick={() => setCreating((value) => !value)}
@@ -255,12 +253,10 @@ setBusy(true);
               Use the direct generator. It creates the full API key and shows the exact Claude connector URL.
             </p>
           </div>
-          <a
-            href="/api/api-keys/claude-direct"
-            className="rounded-xl bg-[#D7FF00] px-5 py-3 text-center text-xs font-black uppercase tracking-[.14em] text-black no-underline transition hover:bg-[#c8f000]"
+          <form method="get" action="/api/api-keys/claude-direct"><button type="submit" className="rounded-xl bg-[#D7FF00] px-5 py-3 text-center text-xs font-black uppercase tracking-[.14em] text-black no-underline transition hover:bg-[#c8f000]"
           >
             Generate Claude API Key
-          </a>
+          </button></form>
         </div>
       </div>
 

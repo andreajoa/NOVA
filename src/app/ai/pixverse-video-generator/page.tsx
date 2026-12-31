@@ -2,12 +2,13 @@ import { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "PixVerse V6 AI Video Generator — NOVA AI",
-  description: "Generate cinematic videos with PixVerse V6. Image-to-video AI for ecommerce ads, TikTok, Reels and Shorts. Try free on NOVA AI.",
+  alternates: { canonical: "/ai/pixverse-video-generator" },
+  title: "PixVerse V6 AI Video Generator",
+  description: "Generate cinematic videos with PixVerse V6. Image-to-video AI for ecommerce ads, TikTok, Reels and Shorts.",
   keywords: ["pixverse video generator", "pixverse v6", "pixverse ai", "cinematic video ai", "image to video ai"],
   openGraph: {
-    title: "PixVerse V6 AI Video Generator — NOVA AI",
-    description: "Generate cinematic videos with PixVerse V6. Try free on NOVA AI.",
+    title: "PixVerse V6 AI Video Generator",
+    description: "Generate cinematic videos with PixVerse V6.",
     url: "https://www.novvideos.online/ai/pixverse-video-generator",
   },
 };
@@ -24,7 +25,7 @@ export default function PixverseVideoGeneratorPage() {
           Generate cinematic, stylized videos with PixVerse V6 — one of the most visually impressive AI video models available. Animate your product photos into stunning video ads on NOVA AI.
         </p>
         <div className="mt-8 flex flex-wrap gap-4">
-          <Link href="/sign-up" className="rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">Try Free — 10 Credits</Link>
+          <Link href="/pricing" className="rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">View plans</Link>
           <Link href="/explore" className="rounded-2xl border border-white/15 px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-white/70 transition hover:border-white/40 hover:text-white">See Examples</Link>
         </div>
         <section className="mt-20">
@@ -60,9 +61,9 @@ export default function PixverseVideoGeneratorPage() {
           </ul>
         </section>
         <section className="mt-16 rounded-[1.5rem] border border-[#D7FF00]/20 bg-[#D7FF00]/5 p-8">
-          <h2 className="text-3xl font-black uppercase tracking-[-0.05em]">Try PixVerse V6 Free</h2>
-          <p className="mt-3 text-base text-white/55">10 free credits on signup. No credit card required.</p>
-          <Link href="/sign-up" className="mt-6 inline-block rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">Try NOVA Free →</Link>
+          <h2 className="text-3xl font-black uppercase tracking-[-0.05em]">Explore PixVerse V6</h2>
+          <p className="mt-3 text-base text-white/55">Check current plans and availability before signing up.</p>
+          <Link href="/pricing" className="mt-6 inline-block rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">View NOVA plans →</Link>
         </section>
       </div>
     </main>

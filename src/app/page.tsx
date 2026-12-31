@@ -11,15 +11,10 @@ export default async function Home({
   searchParams: Promise<{ lang?: string }>;
 }) {
   const pt = (await searchParams).lang === "pt";
-  let accountSlot = null;
-  try {
-    const { userId, sessionClaims } = await auth();
-    if (userId) {
-      const tier = await access(userId, sessionClaims).catch(() => "none");
-      accountSlot = <AccountControls hasAccess={tier !== "none"} pt={pt} />;
-    }
-  } catch {
-    // Public fallback when auth context is absent.
-  }
+  const session = await auth().catch(() => null);
+  const tier = session?.userId
+    ? await access(session.userId, session.sessionClaims).catch(() => "none")
+    : null;
+  const accountSlot = tier ? <AccountControls hasAccess={tier !== "none"} pt={pt} /> : null;
   return <OfferPage pt={pt} accountSlot={accountSlot} />;
 }

@@ -11,8 +11,8 @@ export function GET() {
       "## " + g.country + " — " + g.question,
       "Source: " + base + hub + "/" + g.slug,
       "Illustrative example. " + g.answer,
-      ...g.sections.map(([heading, body], i) =>
-        "### " + heading + "\n" + body + "\nSource: " + base + hub + "/" + g.slug + "#example-" + (i + 1)),
+      ...g.sections.map(([id, heading, body]) =>
+        "### " + heading + "\n" + body + "\nSource: " + base + hub + "/" + g.slug + "#" + id),
     ]),
   ].join("\n\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

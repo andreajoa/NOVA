@@ -47,8 +47,13 @@ export default function ClaudeConnectPage() {
   }, [apiKey]);
 
   useEffect(() => {
-    const saved = localStorage.getItem("nova_claude_api_key") || "";
-    if (saved) setApiKey(saved);
+    const id = setTimeout(() => {
+      try {
+        const saved = localStorage.getItem("nova_claude_api_key");
+        if (saved) setApiKey(saved);
+      } catch { /* Storage is optional. */ }
+    }, 0);
+    return () => clearTimeout(id);
   }, []);
 
   function saveManualKey(value) {
@@ -173,12 +178,10 @@ export default function ClaudeConnectPage() {
             </p>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <a
-                href="/api/api-keys/claude-direct?create=1"
-                className="rounded-2xl bg-lime-300 px-5 py-4 text-center text-sm font-black uppercase tracking-[0.12em] text-black shadow-[0_0_30px_rgba(217,255,0,.25)]"
+              <form method="post" action="/api/api-keys/claude-direct"><button type="submit" className="rounded-2xl bg-lime-300 px-5 py-4 text-center text-sm font-black uppercase tracking-[0.12em] text-black shadow-[0_0_30px_rgba(217,255,0,.25)]"
               >
                 Create API Key Now
-              </a>
+              </button></form>
 
               <button
                 type="button"
@@ -196,12 +199,10 @@ export default function ClaudeConnectPage() {
               </a>
 
 
-              <a
-                href="/api/api-keys/claude-direct"
-                className="rounded-2xl border border-lime-300/40 bg-black/40 px-5 py-4 text-center text-sm font-black uppercase tracking-[0.12em] text-lime-300"
+              <form method="get" action="/api/api-keys/claude-direct"><button type="submit" className="rounded-2xl border border-lime-300/40 bg-black/40 px-5 py-4 text-center text-sm font-black uppercase tracking-[0.12em] text-lime-300"
               >
                 Direct API Key Generator
-              </a>
+              </button></form>
 
               <a
                 href="/dashboard/settings/api-keys"

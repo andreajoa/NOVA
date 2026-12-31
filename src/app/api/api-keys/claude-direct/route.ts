@@ -1,3 +1,4 @@
+import { novaOrigin } from "@/lib/ads/origin"
 import { NextResponse } from "next/server"
 import { auth } from "@clerk/nextjs/server"
 import { createUserApiKey } from "@/lib/apiKeys"
@@ -28,7 +29,7 @@ function page(body: string, status = 200) {
   .card{border:1px solid rgba(217,255,0,.25);background:rgba(255,255,255,.04);border-radius:28px;padding:28px;margin:18px 0}
   h1{font-size:40px;line-height:.95;letter-spacing:-.05em;text-transform:uppercase;margin:0 0 18px}
   p{color:rgba(255,255,255,.68);line-height:1.7}
-  a{display:inline-flex;border-radius:18px;padding:16px 20px;background:#d9ff00;color:#000;font-weight:900;text-transform:uppercase;letter-spacing:.08em;text-decoration:none;margin:6px 8px 6px 0}
+  a,button{display:inline-flex;border-radius:18px;padding:16px 20px;background:#d9ff00;color:#000;font-weight:900;text-transform:uppercase;letter-spacing:.08em;text-decoration:none;margin:6px 8px 6px 0}
   textarea{width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(0,0,0,.65);color:#d9ff00;padding:16px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;min-height:110px}
   code{color:#d9ff00;word-break:break-all}
   .muted{font-size:13px;color:rgba(255,255,255,.48)}
@@ -45,11 +46,21 @@ function page(body: string, status = 200) {
   })
 }
 
-export async function GET(request: Request) {
+export async function GET() {
+  return renderKeyPage(false)
+}
+
+export async function POST(request: Request) {
+  const origin = request.headers.get("origin")
+  if (!origin || origin !== novaOrigin(request)) {
+    return new Response("Invalid origin", { status: 403 })
+  }
+  return renderKeyPage(true)
+}
+
+async function renderKeyPage(shouldCreate: boolean) {
   const authState = await auth()
   const { userId, sessionClaims } = authState
-  const url = new URL(request.url)
-  const shouldCreate = url.searchParams.get("create") === "1"
 
   if (!userId) {
     return page(`
@@ -70,7 +81,7 @@ export async function GET(request: Request) {
         <h1>Gerador direto de API Key</h1>
         <p>Essa página não depende do botão React. Ela gera a API Key diretamente no servidor usando sua sessão logada da NOVA.</p>
         <p>Admin bypass detectado: <code>${adminBypass ? "true" : "false"}</code></p>
-        <a href="/api/api-keys/claude-direct?create=1">Create Claude API Key Now</a>
+        <form method="post"><button type="submit">Create Claude API Key Now</button></form>
         <a href="/dashboard/claude-connect">Back to Claude Connect</a>
       </div>
     `)
@@ -88,7 +99,7 @@ export async function GET(request: Request) {
       return page(`
         <div class="card">
           <h1>API Key created but secret missing</h1>
-          <pre>${esc(JSON.stringify(result, null, 2))}</pre>
+          <p>Review the key list before trying again.</p>
           <a href="/api/api-keys/claude-direct">Try again</a>
         </div>
       `, 500)
@@ -117,12 +128,11 @@ export async function GET(request: Request) {
         <a href="/api/api-keys/claude-direct">Create another</a>
       </div>
     `)
-  } catch (err: any) {
+  } catch {
     return page(`
       <div class="card">
         <h1>API Key creation failed</h1>
-        <p>Erro real do servidor:</p>
-        <pre>${esc(err?.message || String(err))}</pre>
+        <p>Could not create the key. Please try again later.</p>
         <a href="/api/api-keys/claude-direct">Try again</a>
       </div>
     `, 500)

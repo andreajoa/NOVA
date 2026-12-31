@@ -72,31 +72,34 @@ export default function Ads() {
     set(await r.json());
   }
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(BLUEPRINT_STORAGE_KEY);
-      if (saved) {
-        const bp = JSON.parse(saved);
-        if (["sale", "lead", "whatsapp", "booking", "traffic"].includes(bp.goal))
-          aim(bp.goal);
-        if (bp.goal === "sale" && ["manual", "assist", "auto"].includes(bp.mode))
-          choose(bp.mode);
-        if (bp.url || bp.daily) {
-          prepare((prev) => ({
-            ...prev,
-            ...(typeof bp.url === "string" && bp.url ? { link: bp.url } : {}),
-            ...(Number.isFinite(Number(bp.daily)) && Number(bp.daily) > 0
-              ? { daily: Number(bp.daily) }
-              : {}),
-          }));
+    const restore = setTimeout(() => {
+      try {
+        const saved = window.sessionStorage.getItem(BLUEPRINT_STORAGE_KEY);
+        if (saved) {
+          const bp = JSON.parse(saved);
+          if (["sale", "lead", "whatsapp", "booking", "traffic"].includes(bp.goal))
+            aim(bp.goal);
+          if (bp.goal === "sale" && ["manual", "assist", "auto"].includes(bp.mode))
+            choose(bp.mode);
+          if (bp.url || bp.daily) {
+            prepare((prev) => ({
+              ...prev,
+              ...(typeof bp.url === "string" && bp.url ? { link: bp.url } : {}),
+              ...(Number.isFinite(Number(bp.daily)) && Number(bp.daily) > 0
+                ? { daily: Number(bp.daily) }
+                : {}),
+            }));
+          }
+          window.sessionStorage.removeItem(BLUEPRINT_STORAGE_KEY);
         }
-        window.sessionStorage.removeItem(BLUEPRINT_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors.
       }
-    } catch {
-      // Ignore storage errors.
-    }
+    }, 0);
     Promise.resolve()
       .then(refresh)
       .catch((e) => notify(e.message));
+    return () => clearTimeout(restore);
   }, []);
   async function act(action, body = {}) {
     if (busy) return;

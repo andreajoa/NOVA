@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { hub, guides } from "@/lib/ads/guides";
 
 export const metadata = {
@@ -9,7 +10,7 @@ export const metadata = {
 export default function GuideIndex() {
   return (
     <main className="mx-auto w-full max-w-5xl px-6 py-16">
-      <a href="/" className="text-[#d6fa56]">NOVA Ads</a>
+      <Link href="/" className="text-[#d6fa56]">NOVA Ads</Link>
       <h1 className="font-display mt-6 text-5xl font-semibold tracking-tight">Meta ads guides by country</h1>
       <p className="my-6 max-w-xl text-lg text-zinc-300">Choose a question to work through the numbers for a Facebook or Instagram campaign. Each example uses a local currency and hypothetical sales figures.</p>
       {guides.map(g => (

@@ -2,12 +2,13 @@ import { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Hunyuan Video AI Generator — NOVA AI",
-  description: "Generate high-fidelity videos with Hunyuan Video by Tencent. Text-to-video AI for ecommerce ads and social media. Try free on NOVA AI.",
+  alternates: { canonical: "/ai/hunyuan-video-generator" },
+  title: "Hunyuan Video AI Generator",
+  description: "Generate high-fidelity videos with Hunyuan Video by Tencent. Text-to-video AI for ecommerce ads and social media.",
   keywords: ["hunyuan video generator", "hunyuan video ai", "tencent video ai", "text to video ai"],
   openGraph: {
-    title: "Hunyuan Video AI Generator — NOVA AI",
-    description: "Generate high-fidelity videos with Hunyuan Video. Try free on NOVA AI.",
+    title: "Hunyuan Video AI Generator",
+    description: "Generate high-fidelity videos with Hunyuan Video.",
     url: "https://www.novvideos.online/ai/hunyuan-video-generator",
   },
 };
@@ -24,7 +25,7 @@ export default function HunyuanVideoGeneratorPage() {
           Generate high-fidelity, smooth motion videos with Hunyuan Video — available on NOVA AI with text-to-video generation.
         </p>
         <div className="mt-8 flex flex-wrap gap-4">
-          <Link href="/sign-up" className="rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">Try Free — 10 Credits</Link>
+          <Link href="/pricing" className="rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">View plans</Link>
           <Link href="/explore" className="rounded-2xl border border-white/15 px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-white/70 transition hover:border-white/40 hover:text-white">See Examples</Link>
         </div>
         <section className="mt-20">
@@ -43,9 +44,9 @@ export default function HunyuanVideoGeneratorPage() {
           </p>
         </section>
         <section className="mt-16 rounded-[1.5rem] border border-[#D7FF00]/20 bg-[#D7FF00]/5 p-8">
-          <h2 className="text-3xl font-black uppercase tracking-[-0.05em]">Try Hunyuan Video Free</h2>
-          <p className="mt-3 text-base text-white/55">10 free credits on signup. No credit card required.</p>
-          <Link href="/sign-up" className="mt-6 inline-block rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">Try NOVA Free →</Link>
+          <h2 className="text-3xl font-black uppercase tracking-[-0.05em]">Explore Hunyuan Video</h2>
+          <p className="mt-3 text-base text-white/55">Check current plans and availability before signing up.</p>
+          <Link href="/pricing" className="mt-6 inline-block rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">View NOVA plans →</Link>
         </section>
       </div>
     </main>

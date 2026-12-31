@@ -13,15 +13,12 @@ const DISALLOW = [
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [
-      { userAgent: "*", allow: "/", disallow: DISALLOW },
-      { userAgent: "GPTBot", allow: "/", disallow: DISALLOW },
-      { userAgent: "OAI-SearchBot", allow: "/", disallow: DISALLOW },
-      { userAgent: "ChatGPT-User", allow: "/", disallow: DISALLOW },
-      { userAgent: "PerplexityBot", allow: "/", disallow: DISALLOW },
-      { userAgent: "ClaudeBot", allow: "/", disallow: DISALLOW },
-      { userAgent: "Google-Extended", allow: "/", disallow: DISALLOW },
-    ],
+    rules: [{
+      userAgent: ["*", "Googlebot", "Google-Extended", "Bingbot", "GPTBot", "OAI-SearchBot",
+        "ChatGPT-User", "PerplexityBot", "Perplexity-User", "ClaudeBot", "Claude-SearchBot", "Claude-User"],
+      allow: "/",
+      disallow: DISALLOW,
+    }],
     sitemap: "https://www.novvideos.online/sitemap.xml",
   };
 }

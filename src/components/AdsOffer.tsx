@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { guides, hub } from "@/lib/ads/guides";
 import { offers, renewal } from "@/lib/ads/offer";
 import { perDayCents } from "@/lib/ads/blueprint";
@@ -31,6 +32,7 @@ export function OfferPage({
   const usd = (c: number) =>
     "US$ " + (c / 100).toFixed(2).replace(".", pt ? "," : ".");
   const live = process.env.NOVA_ADS_CHECKOUT === "enabled";
+  const PlanHeading = pricing ? "h1" : "h2";
   const green = "text-[#d6fa56]";
   const startHref = pt ? "/start?lang=pt" : "/start";
 
@@ -152,12 +154,12 @@ export function OfferPage({
               {pt ? "English" : "Português"}
             </a>
             {accountSlot || (
-              <a
+              <Link
                 className="text-zinc-300 hover:text-white"
                 href="/sign-in?redirect_url=%2Fdashboard%2Fads"
               >
                 {t("Entrar", "Sign in")}
-              </a>
+              </Link>
             )}
             <a
               href={startHref}
@@ -467,9 +469,9 @@ export function OfferPage({
               >
                 {t("ACESSO COMPLETO DESDE O DIA 1", "FULL ACCESS FROM DAY ONE")}
               </p>
-              <h2 className="font-display mt-2 text-4xl font-semibold">
-                {t("Escolha o período inicial", "Choose your initial term")}
-              </h2>
+              <PlanHeading className="font-display mt-2 text-4xl font-semibold">
+                {pricing ? t("Planos do NOVA Ads", "NOVA Ads pricing") : t("Escolha o período inicial", "Choose your initial term")}
+              </PlanHeading>
             </div>
             {!pricing && (
               <a

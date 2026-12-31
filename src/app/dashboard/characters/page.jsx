@@ -329,19 +329,26 @@ export default function CharacterStudioPage() {
     videoMotion: "subtle cinematic motion and natural expression",
   });
 
+  const [restored, setRestored] = useState(false);
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      if (Array.isArray(saved)) {
-        setCharacters(saved);
-        if (saved[0]?.id) setSelectedId(saved[0].id);
-      }
-    } catch {}
+    const id = setTimeout(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        if (Array.isArray(saved)) {
+          setCharacters(saved);
+          if (saved[0]?.id) setSelectedId(saved[0].id);
+        }
+        setRestored(true);
+      } catch { /* Preserve unreadable local data. */ }
+    }, 0);
+    return () => clearTimeout(id);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(characters));
-  }, [characters]);
+    if (!restored) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(characters)); }
+    catch { /* Storage may be unavailable. */ }
+  }, [characters, restored]);
 
   const selectedCharacter = useMemo(
     () => characters.find((item) => item.id === selectedId) || null,
@@ -970,7 +977,7 @@ export default function CharacterStudioPage() {
                   />
 
                   <p className="mt-4 text-xs leading-6 text-white/35">
-                    Model: Seedance 2.0 image-to-video. It is designed to animate still images into cinematic video with motion prompts. :contentReference[oaicite:2]{index=2}
+                    Model: Seedance 2.0 image-to-video. It is designed to animate still images into cinematic video with motion prompts.
                   </p>
                 </section>
 

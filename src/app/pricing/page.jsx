@@ -12,15 +12,12 @@ export const metadata = {
 export default async function Pricing({ searchParams }) {
   const params = await searchParams;
   const pt = params.lang === "pt";
-  let accountSlot = null;
-  let noticeBanner = null;
-  try {
-    const { userId, sessionClaims } = await auth();
-    if (userId) {
-      const tier = await access(userId, sessionClaims).catch(() => "none");
-      accountSlot = <AccountControls hasAccess={tier !== "none"} pt={pt} />;
-      if (tier === "none") {
-        noticeBanner = (
+  const session = await auth().catch(() => null);
+  const tier = session?.userId
+    ? await access(session.userId, session.sessionClaims).catch(() => "none")
+    : null;
+  const accountSlot = tier ? <AccountControls hasAccess={tier !== "none"} pt={pt} /> : null;
+  const noticeBanner = tier === "none" ? (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#d6fa56]/35 bg-[#141d11] px-5 py-4 text-sm text-zinc-200">
             <p>
               <strong className="text-[#d6fa56]">
@@ -31,11 +28,6 @@ export default async function Pricing({ searchParams }) {
                 : "This account does not have an active NOVA Ads subscription yet. If you have another account with access, click Sign out to switch."}
             </p>
           </div>
-        );
-      }
-    }
-  } catch {
-    // Public fallback when auth context is absent.
-  }
+  ) : null;
   return <OfferPage pricing pt={pt} accountSlot={accountSlot} noticeBanner={noticeBanner} />;
 }

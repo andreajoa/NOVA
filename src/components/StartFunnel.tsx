@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { offers, renewal } from "@/lib/ads/offer";
 import {
@@ -201,7 +202,6 @@ export default function StartFunnel({
       }, 60);
       return () => window.clearTimeout(id);
     }
-    setBuildTick(1);
     const t1 = window.setTimeout(() => setBuildTick(2), 450);
     const t2 = window.setTimeout(() => setBuildTick(3), 900);
     const t3 = window.setTimeout(() => setStep(6), 1350);
@@ -257,12 +257,12 @@ export default function StartFunnel({
               {pt ? "English" : "Português"}
             </a>
             {accountSlot || (
-              <a
+              <Link
                 href="/sign-in?redirect_url=%2Fdashboard%2Fads"
                 className="hover:text-white"
               >
                 {t("Entrar", "Sign in")} ↗
-              </a>
+              </Link>
             )}
           </div>
         </header>
@@ -642,7 +642,7 @@ export default function StartFunnel({
               </button>
               <button
                 type="button"
-                onClick={() => setStep(5)}
+                onClick={() => { setBuildTick(1); setStep(5); }}
                 className="cursor-pointer rounded-full bg-[#d6fa56] px-8 py-3.5 text-sm font-semibold text-black transition hover:bg-[#e3ff7a]"
               >
                 {t("Montar meu plano →", "Build my NOVA plan →")}
@@ -879,12 +879,12 @@ export default function StartFunnel({
                       "Your blueprint is saved in this browser. If you already have approved access, sign in to open your pre-filled draft in the dashboard.",
                     )}
                   </p>
-                  <a
+                  <Link
                     href="/sign-in?redirect_url=%2Fdashboard%2Fads"
                     className="mt-4 inline-block rounded-full border border-[#d6fa56] px-5 py-2.5 text-sm font-semibold text-[#d6fa56] hover:bg-[#d6fa56] hover:text-black"
                   >
                     {t("Entrar na minha conta →", "Sign in to my account →")}
-                  </a>
+                  </Link>
                 </div>
               )}
 

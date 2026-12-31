@@ -145,17 +145,17 @@ export default function SeoArticleView({ article }: { article: SeoArticle }) {
         <section className="mt-12 flex flex-col justify-between gap-6 rounded-3xl border border-[#D7FF00] bg-[#D7FF00] p-7 text-[#050505] sm:flex-row sm:items-center">
           <div>
             <h2 className="font-display text-2xl font-extrabold tracking-tight">
-              Test NOVA on your own product URL
+              Explore NOVA Ads plans
             </h2>
             <p className="mt-1 text-sm font-medium text-[#050505]/75">
-              Free 6-pillar audit + 5 Llama 3.3 hooks + instant playable GSAP HTML export.
+              Product analysis requires paid access. Check current availability and renewal terms.
             </p>
           </div>
           <Link
-            href="/ad-audit"
+            href="/pricing"
             className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-[#050505] px-6 text-xs font-black uppercase tracking-[0.14em] text-[#D7FF00] no-underline hover:opacity-90"
           >
-            Run Free Audit <ArrowRight className="h-4 w-4" />
+            View plans <ArrowRight className="h-4 w-4" />
           </Link>
         </section>
 

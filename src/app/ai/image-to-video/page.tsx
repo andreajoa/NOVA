@@ -2,12 +2,13 @@ import { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Image to Video AI Generator — NOVA AI",
-  description: "Animate any image into a video using the best AI models: Kling 3.0, Veo 3.1, Seedance 2.0, PixVerse V6 and more. Try free on NOVA AI — no credit card required.",
-  keywords: ["image to video ai", "image to video generator", "animate image ai", "best image to video ai", "free image to video"],
+  alternates: { canonical: "/ai/image-to-video" },
+  title: "Image to Video AI Generator",
+  description: "Animate any image into a video using the best AI models: Kling 3.0, Veo 3.1, Seedance 2.0, PixVerse V6 and more.",
+  keywords: ["image to video ai", "image to video generator", "animate image ai", "best image to video ai"],
   openGraph: {
-    title: "Image to Video AI Generator — NOVA AI",
-    description: "Animate any image into a video with Kling, Veo, Seedance, PixVerse and more. Try free.",
+    title: "Image to Video AI Generator",
+    description: "Animate any image into a video with Kling, Veo, Seedance, PixVerse and more.",
     url: "https://www.novvideos.online/ai/image-to-video",
   },
 };
@@ -21,10 +22,10 @@ export default function ImageToVideoPage() {
           Image to Video<br />AI Generator
         </h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-white/60">
-          Turn any product photo or image into a dynamic video using the world's best AI models. Kling 3.0, Veo 3.1, Seedance 2.0, PixVerse V6 and more — all on NOVA AI. Start free.
+          Turn any product photo or image into a dynamic video using the world’s best AI models. Kling 3.0, Veo 3.1, Seedance 2.0, PixVerse V6 and more — all on NOVA AI.
         </p>
         <div className="mt-8 flex flex-wrap gap-4">
-          <Link href="/sign-up" className="rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">Try Free — 10 Credits</Link>
+          <Link href="/pricing" className="rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">View plans</Link>
           <Link href="/explore" className="rounded-2xl border border-white/15 px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-white/70 transition hover:border-white/40 hover:text-white">See Examples</Link>
         </div>
         <section className="mt-20">
@@ -85,8 +86,8 @@ export default function ImageToVideoPage() {
         </section>
         <section className="mt-16 rounded-[1.5rem] border border-[#D7FF00]/20 bg-[#D7FF00]/5 p-8">
           <h2 className="text-3xl font-black uppercase tracking-[-0.05em]">Start Animating Your Images</h2>
-          <p className="mt-3 text-base text-white/55">10 free credits on signup. No credit card required. Access 6 image-to-video models on NOVA AI.</p>
-          <Link href="/sign-up" className="mt-6 inline-block rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">Try NOVA Free →</Link>
+          <p className="mt-3 text-base text-white/55">Check current plans and availability before signing up. Access 6 image-to-video models on NOVA AI.</p>
+          <Link href="/pricing" className="mt-6 inline-block rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white">View NOVA plans →</Link>
         </section>
       </div>
     </main>

@@ -15,7 +15,7 @@ const MENU_GROUPS = [
       {
         title: "Motion Ad Engine",
         items: [
-          { label: "URL Ad Audit", href: "/ad-audit", path: "/ad-audit", accent: true },
+          { label: "URL Ad Audit (paid)", href: "/ad-audit", path: "/ad-audit", accent: true },
           { label: "NOVA Ads", href: "/dashboard/ads", path: "/dashboard/ads" },
           { label: "Motion Studio Workspace", href: "/dashboard/ad-engine", path: "/dashboard/ad-engine" },
           { label: "Video templates", href: "/dashboard/ad-engine?tab=studio", path: "/dashboard/ad-engine?tab=studio" },
@@ -174,11 +174,11 @@ function MegaPanel({ group, pathname, closeMenu }) {
           </p>
 
           <Link
-            href="/ad-audit"
+            href="/guides/meta-ads"
             onClick={closeMenu}
             className="mt-5 inline-flex rounded-xl bg-[#D7FF00] px-4 py-2.5 text-sm font-medium text-[#050505] no-underline transition hover:bg-[#c7ef00]"
           >
-            Ad Audit →
+            Ads guides →
           </Link>
         </div>
 
@@ -268,10 +268,10 @@ export default function TopNav() {
           </Link>
 
           <Link
-            href="/ad-audit"
+            href="/guides/meta-ads"
             className="ml-2 rounded-xl border border-[#D7FF00]/40 bg-[#D7FF00]/10 px-4 py-2 text-sm font-medium text-[#D7FF00] no-underline transition hover:bg-[#D7FF00] hover:text-[#050505]"
           >
-            Ad Audit
+            Ads guides
           </Link>
         </div>
 
@@ -335,11 +335,11 @@ export default function TopNav() {
         <div className="max-h-[82vh] overflow-y-auto border-t border-white/10 bg-[#050505] px-4 pb-6 lg:hidden">
           <div className="mx-auto max-w-[760px] space-y-4 pt-4">
             <Link
-              href="/ad-audit"
+              href="/guides/meta-ads"
               onClick={() => setMobileOpen(false)}
               className="flex items-center justify-between rounded-2xl bg-[#D7FF00] px-5 py-4 text-xs font-black uppercase tracking-[.14em] text-[#050505] no-underline"
             >
-              <span>Run URL Ad Audit</span>
+              <span>Meta ads guides</span>
               <span>→</span>
             </Link>
 

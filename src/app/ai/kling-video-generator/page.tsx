@@ -2,12 +2,13 @@ import { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Kling 3.0 AI Video Generator — NOVA AI",
-  description: "Generate cinematic videos with Kling 3.0 by Kuaishou. Text-to-video and image-to-video AI generation for ecommerce ads, TikTok, Reels and Shorts. Try free on NOVA AI.",
+  alternates: { canonical: "/ai/kling-video-generator" },
+  title: "Kling 3.0 AI Video Generator",
+  description: "Generate cinematic videos with Kling 3.0 by Kuaishou. Text-to-video and image-to-video AI generation for ecommerce ads, TikTok, Reels and Shorts.",
   keywords: ["kling ai video generator", "kling 3.0", "kling video generator online", "kling ai alternative", "text to video ai", "image to video ai"],
   openGraph: {
-    title: "Kling 3.0 AI Video Generator — NOVA AI",
-    description: "Generate cinematic videos with Kling 3.0. Try free — no credit card required.",
+    title: "Kling 3.0 AI Video Generator",
+    description: "Generate cinematic videos with Kling 3.0.",
     url: "https://www.novvideos.online/ai/kling-video-generator",
   },
 };
@@ -31,10 +32,10 @@ export default function KlingVideoGeneratorPage() {
 
         <div className="mt-8 flex flex-wrap gap-4">
           <Link
-            href="/sign-up"
+            href="/pricing"
             className="rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white"
           >
-            Try Free — 10 Credits
+            View plans
           </Link>
           <Link
             href="/explore"
@@ -67,7 +68,7 @@ export default function KlingVideoGeneratorPage() {
             Kling is an AI video generation model developed by Kuaishou, a leading Chinese technology company. Kling 3.0 is the latest version, offering high-fidelity motion, realistic physics, and cinematic quality output. It supports both text-to-video and image-to-video generation, making it one of the most versatile AI video tools available today.
           </p>
           <p className="mt-4 max-w-3xl text-base leading-8 text-white/55">
-            On NOVA AI, you can access Kling 3.0 alongside other top models like Veo 3.1, Seedance 2.0, and PixVerse V6 — all in one platform, starting free.
+            On NOVA AI, you can access Kling 3.0 alongside other top models like Veo 3.1, Seedance 2.0, and PixVerse V6 — all in one platform.
           </p>
         </section>
 
@@ -126,13 +127,13 @@ export default function KlingVideoGeneratorPage() {
         <section className="mt-16 rounded-[1.5rem] border border-[#D7FF00]/20 bg-[#D7FF00]/5 p-8">
           <h2 className="text-3xl font-black uppercase tracking-[-0.05em]">Start Generating with Kling 3.0</h2>
           <p className="mt-3 text-base text-white/55">
-            Get 10 free credits on signup. No credit card required. Access Kling 3.0 and 8 other AI video models on NOVA AI.
+            Check current plans and availability before signing up. Access Kling 3.0 and 8 other AI video models on NOVA AI.
           </p>
           <Link
-            href="/sign-up"
+            href="/pricing"
             className="mt-6 inline-block rounded-2xl bg-[#D7FF00] px-8 py-4 text-sm font-black uppercase tracking-[0.1em] text-black transition hover:bg-white"
           >
-            Try NOVA Free →
+            View NOVA plans →
           </Link>
         </section>
 
