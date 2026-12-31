@@ -74,25 +74,55 @@ test("Crush-style /start visitor funnel is public, bilingual and keeps checkout 
   assert.match(ptHtml,/O que você quer que os anúncios na Meta tragam/);
 });
 
-test("Server distinguishes visitors, unpaid, legacy, paid and database outage",async()=>{
+test("Server distinguishes visitors, unpaid, legacy, paid, admin and database outage",async()=>{
   const require=createRequire(import.meta.url);
   const id=require.resolve("@clerk/nextjs/server");
-  let userId=null,results=[];
+  let userId=null,sessionClaims=null,results=[];
   require.cache[id]={id,filename:id,loaded:true,exports:{
-    createRouteMatcher:()=>()=>false,
-    clerkMiddleware:fn=>req=>fn(async()=>({userId}),req)
+    createRouteMatcher:(patterns)=>(req)=>patterns.some(p=>new RegExp("^"+p+"$").test(req.nextUrl.pathname)),
+    clerkMiddleware:fn=>req=>fn(async()=>({userId,sessionClaims}),req)
   }};
   const middleware=require("../src/middleware.ts").default;
   const {NextRequest}=require("next/server");
   const check=path=>middleware(new NextRequest("https://www.novvideos.online"+path),{});
   const original=globalThis.fetch;
   globalThis.fetch=async()=>Response.json({result:[{results}]});
+  const savedAdminIds=process.env.NOVA_ADMIN_USER_IDS;
+  const savedOwner=process.env.OWNER_EMAIL;
   try {
+    delete process.env.NOVA_ADMIN_USER_IDS;
+    delete process.env.OWNER_EMAIL;
+    assert.equal(await check("/sign-in"),undefined);
+    assert.equal(await check("/sign-in/sso-callback"),undefined);
+    assert.equal(await check("/sign-up"),undefined);
+    assert.equal(await check("/start"),undefined);
     assert.equal((await check("/api/ads")).status,401);
     userId="u";
     for(const path of ["/api/ads","/api/ad-engine/scan","/api/product-ad","/api/ad-engine/meta/connect","/api/generate"])
       assert.equal((await check(path)).status,402);
-    assert.equal(new URL((await check("/dashboard/ads")).headers.get("location")).pathname,"/pricing");
+    const unpaidRedirect=new URL((await check("/dashboard/ads")).headers.get("location"));
+    assert.equal(unpaidRedirect.pathname,"/pricing");
+    assert.equal(unpaidRedirect.searchParams.get("reason"),"subscription");
+    // Admin recognized via OWNER_EMAIL in sessionClaims even if D1 users.role is missing
+    process.env.OWNER_EMAIL="owner@example.com";
+    sessionClaims={email:"owner@example.com"};
+    assert.equal(await check("/dashboard/ads"),undefined);
+    assert.equal(await check("/api/ads"),undefined);
+    sessionClaims=null;
+    delete process.env.OWNER_EMAIL;
+    // Admin recognized via plan='admin' in D1 even if role column is not set
+    results=[{role:"user",plan:"admin"}];
+    assert.equal(await check("/dashboard/ads"),undefined);
+    // Admin recognized via D1 email matching OWNER_EMAIL even if role/plan are trial
+    process.env.OWNER_EMAIL="founder@example.com";
+    let callCount=0;
+    globalThis.fetch=async()=>{
+      callCount++;
+      return Response.json({result:[{results:callCount===1?[]:[{email:"founder@example.com"}]}]});
+    };
+    assert.equal(await check("/dashboard/ads"),undefined);
+    delete process.env.OWNER_EMAIL;
+    globalThis.fetch=async()=>Response.json({result:[{results}]});
     results=[{role:"user",plan:"basic"}];
     assert.equal(await check("/api/generate"),undefined);
     assert.equal((await check("/api/ads")).status,402);
@@ -100,7 +130,11 @@ test("Server distinguishes visitors, unpaid, legacy, paid and database outage",a
     assert.equal(await check("/api/ads"),undefined);
     globalThis.fetch=async()=>{throw Error("offline")};
     assert.equal((await check("/api/ads")).status,503);
-  } finally { globalThis.fetch=original; }
+  } finally {
+    globalThis.fetch=original;
+    if(savedAdminIds===undefined) delete process.env.NOVA_ADMIN_USER_IDS; else process.env.NOVA_ADMIN_USER_IDS=savedAdminIds;
+    if(savedOwner===undefined) delete process.env.OWNER_EMAIL; else process.env.OWNER_EMAIL=savedOwner;
+  }
 });
 
 test("Cron only evaluates connected ad accounts with an eligible owner",()=>{

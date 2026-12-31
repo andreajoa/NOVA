@@ -43,14 +43,16 @@ const isPublicRoute = createRouteMatcher([
 const runClerk = clerkMiddleware(async (auth, req: NextRequest) => {
   const path = req.nextUrl.pathname;
   if (paidPath(path)) {
-    const {userId} = await auth();
+    const {userId, sessionClaims} = await auth();
     const api = path.startsWith("/api/");
     const pricing = new URL("/pricing", novaOrigin(req));
     if (!userId) return api ? NextResponse.json({error:"Sign in to continue."},{status:401}) : NextResponse.redirect(pricing);
     try {
-      const tier = await access(userId);
+      const tier = await access(userId, sessionClaims);
       if (tier === "none" || (tier === "legacy" && adsOnly(path))) {
-        return api ? NextResponse.json({error:"NOVA Ads subscription required."},{status:402}) : NextResponse.redirect(pricing);
+        if (api) return NextResponse.json({error:"NOVA Ads subscription required."},{status:402});
+        pricing.searchParams.set("reason", "subscription");
+        return NextResponse.redirect(pricing);
       }
       if (tier === "ads" && (path === "/dashboard" || path === "/dashboard/free"))
         return NextResponse.redirect(new URL("/dashboard/ads", novaOrigin(req)));

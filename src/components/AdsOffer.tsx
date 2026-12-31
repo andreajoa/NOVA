@@ -11,7 +11,14 @@ export const metadata = {
 export function OfferPage({
   pricing = false,
   pt = false,
-}: { pricing?: boolean; pt?: boolean } = {}) {
+  accountSlot,
+  noticeBanner,
+}: {
+  pricing?: boolean;
+  pt?: boolean;
+  accountSlot?: React.ReactNode;
+  noticeBanner?: React.ReactNode;
+} = {}) {
   const t = (a: string, b: string) => (pt ? a : b);
   const usd = (c: number) =>
     "US$ " + (c / 100).toFixed(2).replace(".", pt ? "," : ".");
@@ -136,12 +143,14 @@ export function OfferPage({
             >
               {pt ? "English" : "Português"}
             </a>
-            <a
-              className="text-zinc-300 hover:text-white"
-              href="/sign-in?redirect_url=%2Fdashboard%2Fads"
-            >
-              {t("Entrar", "Sign in")}
-            </a>
+            {accountSlot || (
+              <a
+                className="text-zinc-300 hover:text-white"
+                href="/sign-in?redirect_url=%2Fdashboard%2Fads"
+              >
+                {t("Entrar", "Sign in")}
+              </a>
+            )}
             <a
               href={startHref}
               className="rounded-full bg-[#d6fa56] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#e3ff7a]"
@@ -150,6 +159,8 @@ export function OfferPage({
             </a>
           </div>
         </nav>
+
+        {noticeBanner}
 
         {!pricing && (
           <>

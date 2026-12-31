@@ -16,6 +16,7 @@ interface StartFunnelProps {
   pt?: boolean;
   live?: boolean;
   initialUrl?: string;
+  accountSlot?: React.ReactNode;
 }
 
 const GOAL_OPTIONS: Array<{
@@ -135,6 +136,7 @@ export default function StartFunnel({
   pt = false,
   live = false,
   initialUrl = "",
+  accountSlot,
 }: StartFunnelProps) {
   const t = (p: string, e: string) => (pt ? p : e);
   const usd = (cents: number) =>
@@ -254,12 +256,14 @@ export default function StartFunnel({
             >
               {pt ? "English" : "Português"}
             </a>
-            <a
-              href="/sign-in?redirect_url=%2Fdashboard%2Fads"
-              className="hover:text-white"
-            >
-              {t("Entrar", "Sign in")} ↗
-            </a>
+            {accountSlot || (
+              <a
+                href="/sign-in?redirect_url=%2Fdashboard%2Fads"
+                className="hover:text-white"
+              >
+                {t("Entrar", "Sign in")} ↗
+              </a>
+            )}
           </div>
         </header>
 

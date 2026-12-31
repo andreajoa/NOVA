@@ -5,14 +5,18 @@ type D1Response = {
   raw?: string
 }
 
-const CLOUDFLARE_BASE = `https://api.cloudflare.com/client/v4/accounts/${(process.env.NOVA_CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID)}/d1/database/${(process.env.NOVA_CF_D1_DATABASE_ID || process.env.CLOUDFLARE_D1_DATABASE_ID)}`
+function d1BaseUrl(): string {
+  const accountId = process.env.NOVA_CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID
+  const dbId = process.env.NOVA_CF_D1_DATABASE_ID || process.env.CLOUDFLARE_D1_DATABASE_ID
+  return `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${dbId}`
+}
 
 export async function queryD1(sql: string, params: unknown[] = []): Promise<D1Response> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 8000)
 
   try {
-    const res = await fetch(`${CLOUDFLARE_BASE}/query`, {
+    const res = await fetch(`${d1BaseUrl()}/query`, {
       method: 'POST',
       cache: 'no-store',
       headers: {
