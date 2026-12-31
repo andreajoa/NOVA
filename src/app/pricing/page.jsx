@@ -3,7 +3,11 @@ import { OfferPage } from "@/components/AdsOffer";
 import AccountControls from "@/components/AccountControls";
 import { access } from "@/lib/ads/access";
 
-export const metadata = { title: "NOVA Ads subscriptions" };
+export const metadata = {
+  title: "NOVA Ads pricing and subscription terms",
+  description: "Compare introductory periods, renewal prices in USD and access to Facebook and Instagram campaign management.",
+  alternates: { canonical: "/pricing" },
+};
 
 export default async function Pricing({ searchParams }) {
   const params = await searchParams;

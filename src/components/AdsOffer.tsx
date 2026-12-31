@@ -1,8 +1,16 @@
+import { guides, hub } from "@/lib/ads/guides";
 import { offers, renewal } from "@/lib/ads/offer";
 import { perDayCents } from "@/lib/ads/blueprint";
 
 export const metadata = {
-  title: { absolute: "NOVA Ads | Facebook & Instagram" },
+  title: { absolute: "Facebook & Instagram Ad Management for Shopify | NOVA Ads" },
+  verification: { other: { "msvalidate.01": "44BB1F5090F19C32CDB3EB2C3D47CBF9" } },
+  openGraph: {
+    title: "NOVA Ads for Facebook and Instagram",
+    description: "Plan campaigns, manage budgets and compare Meta results with Shopify orders.",
+    url: "https://www.novvideos.online/",
+    type: "website",
+  },
   description:
     "Run Facebook and Instagram campaigns, control budgets and track purchases attributed by Meta.",
   alternates: { canonical: "https://www.novvideos.online" },
@@ -636,6 +644,21 @@ export function OfferPage({
           </section>
         )}
 
+        {!pt && (
+          <section className="border-t border-white/10 py-10">
+            <h2 className="font-display text-3xl font-semibold">
+              <a href={hub} className="hover:underline">Meta ads guides by country →</a>
+            </h2>
+            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {guides.map(g => (
+                <a key={g.slug} href={hub + "/" + g.slug} className="text-zinc-200 hover:underline">
+                  <span className="block text-sm text-[#d6fa56]">{g.country}</span>
+                  {g.title}
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
         <footer className="flex flex-wrap gap-6 border-t border-white/10 py-8 text-sm text-zinc-400">
           <a href="/terms" className="hover:text-white">
             {t("Termos", "Terms")}
